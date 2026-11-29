@@ -9,32 +9,84 @@
 }
 
 @layer base {
-  :root {
-    --bg: #fffdf8;
-    --bg-deep: #1f3025;
-    --surface-1: #f7efe3;
-    --surface-2: #fff8ee;
-    --surface-3: #f3e3d1;
-    --surface-glass: rgba(255, 253, 248, 0.84);
-    --fg: #203326;
-    --fg-muted: rgba(32, 51, 38, 0.70);
-    --fg-faint: rgba(32, 51, 38, 0.46);
-    --accent: #f04425;
-    --accent-bright: #ff613d;
-    --accent-deep: #c9321a;
-    --rose: #e9574d;
-    --cream: #fff8ec;
-    --border: rgba(32, 51, 38, 0.14);
-    --border-strong: rgba(240, 68, 37, 0.42);
-    --glow: 0 0 48px rgba(240, 68, 37, 0.16);
-    --gold-gradient: linear-gradient(135deg, #e95a28 0%, #ff8a45 42%, #f04425 68%, #ffb05f 100%);
-    --font-display: 'Bodoni Moda', serif;
-    --font-sans: 'Outfit', sans-serif;
+    :root {
+    color-scheme: light;
+
+    --bg: #fbf4ec;
+    --bg-deep: #3d0a17;
+    --surface-1: #f6e8dc;
+    --surface-2: #fbefe4;
+    --surface-3: #efd9c8;
+    --surface-glass: rgba(251, 244, 236, 0.92);
+
+    --fg: #3b1119;
+    --fg-muted: rgba(59, 17, 25, 0.74);
+    --fg-faint: rgba(59, 17, 25, 0.58);
+
+    --accent: #6e1428;
+    --accent-bright: #a8793a;
+    --accent-deep: #5b0f22;
+    --rose: #b4503f;
+    --cream: #fbf1e6;
+
+    --border: rgba(59, 17, 25, 0.14);
+    --border-strong: rgba(110, 20, 40, 0.35);
+    --glow: 0 0 40px rgba(110, 20, 40, 0.16);
+
+    /* fills (progress bars etc.) */
+    --gold-gradient: linear-gradient(135deg, #a97c3d 0%, #e4c98f 42%, #b98a46 68%, #efd9a8 100%);
+    /* gradient for TEXT on light backgrounds (italic words, prices) */
+    --gold-text-gradient: linear-gradient(135deg, #8a5a22 0%, #b98a46 50%, #8a5a22 100%);
+
     --header-height: 64px;
+  }
+
+  .theme-dark {
+    color-scheme: dark;
+    --bg: #3d0a17;
+    --surface-1: #4a1121;
+    --surface-2: #561729;
+    --surface-3: #651f33;
+    --surface-glass: rgba(61, 10, 23, 0.92);
+    --fg: #fbf1e6;
+    --fg-muted: rgba(251, 241, 230, 0.76);
+    --fg-faint: rgba(251, 241, 230, 0.6);
+    --accent: #d9b27a;
+    --accent-bright: #ecd2a2;
+    --accent-deep: #d9b27a;
+    --border: rgba(251, 241, 230, 0.18);
+    --border-strong: rgba(217, 178, 122, 0.5);
+    --glow: 0 0 40px rgba(217, 178, 122, 0.18);
+    --gold-text-gradient: linear-gradient(135deg, #d9b27a 0%, #f3dfb2 50%, #d9b27a 100%);
+    background-color: var(--bg);
+    color: var(--fg);
   }
 
   @media (min-width: 768px) {
     :root { --header-height: 76px; }
+  }
+
+  /* Wrap any section in <div className="theme-dark"> to flip it to deep green + brass.
+     Every component that uses the tokens above re-themes itself. */
+  .theme-dark {
+    color-scheme: dark;
+    --bg: #14211a;
+    --surface-1: #1b2d22;
+    --surface-2: #22372a;
+    --surface-3: #2a4233;
+    --surface-glass: rgba(20, 33, 26, 0.9);
+    --fg: #f6f0e5;
+    --fg-muted: rgba(246, 240, 229, 0.74);
+    --fg-faint: rgba(246, 240, 229, 0.58);
+    --accent: #d4a867;
+    --accent-bright: #e8cb94;
+    --accent-deep: #d4a867;
+    --border: rgba(246, 240, 229, 0.16);
+    --border-strong: rgba(212, 168, 103, 0.5);
+    --glow: 0 0 40px rgba(212, 168, 103, 0.18);
+    --gold-text-gradient: linear-gradient(135deg, #d4a867 0%, #f3dfb2 50%, #d4a867 100%);
+    background-color: var(--bg);
+    color: var(--fg);
   }
 
   * {
@@ -44,38 +96,53 @@
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     scroll-behavior: auto;
     scrollbar-width: none;
   }
   html::-webkit-scrollbar { display: none; }
 
+  /* Lenis (inlined, so lenis.stop() really stops scrolling and no extra import is needed) */
+  html.lenis,
+  html.lenis body { height: auto; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+  .lenis.lenis-stopped { overflow: clip; }
+  .lenis.lenis-smooth iframe { pointer-events: none; }
+
   body {
     background-color: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans), system-ui, sans-serif;
-    font-weight: 300;
+    font-weight: 400;
     overflow-x: hidden;
-    cursor: auto;
+    overflow-x: clip; /* clip does not break position: sticky; hidden is the fallback */
+  }
+
+  a, button, [role='button'], [role='switch'], [role='radio'],
+  summary, label, input, select, textarea {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation; /* no double-tap zoom delay */
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-deep);
+    outline-offset: 3px;
   }
 
   ::selection {
-    background-color: rgba(240, 68, 37, 0.18);
+    background-color: rgba(138, 98, 48, 0.22);
     color: var(--fg);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    body { cursor: none; }
-    a, button, [role='button'], input, select, textarea, label {
-      cursor: none;
-    }
   }
 }
 
 @layer components {
+  /* ------------------------------ Typography ------------------------------ */
   .caption {
     @apply text-[11px] uppercase font-sans font-medium;
     letter-spacing: 0.32em;
-    color: var(--accent);
+    color: var(--accent-deep);
     display: inline-flex;
     align-items: center;
     gap: 12px;
@@ -93,7 +160,7 @@
   .h2-italic {
     font-style: italic;
     font-weight: 400;
-    background: var(--gold-gradient);
+    background: var(--gold-text-gradient);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -113,6 +180,7 @@
     line-height: 1.02;
     letter-spacing: -0.01em;
     text-align: center;
+    text-wrap: balance;
   }
 
   .accent-line {
@@ -122,6 +190,33 @@
     margin: 0 auto 24px;
   }
 
+  .gold-text {
+    background: var(--gold-text-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+
+  .outline-text {
+    -webkit-text-stroke: 1px var(--accent);
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+  /* Primary buttons are burgundy with ivory text (the gold fill is now only for progress bars) */
+  .pill-btn-primary {
+    background: var(--accent-deep);
+    color: #fbf1e6;
+    border-color: transparent;
+    box-shadow: 0 12px 26px -14px rgba(91, 15, 34, 0.7);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pill-btn-primary:hover {
+      color: #fbf1e6;
+      background: #6e1428;
+    }
+  }
+  /* ------------------------------ Buttons ------------------------------ */
   .pill-btn {
     display: inline-flex;
     align-items: center;
@@ -136,12 +231,12 @@
     font-weight: 500;
     min-height: 44px;
     position: relative;
+    isolation: isolate; /* keeps the fill (z-index:-1) inside the button, not behind the page */
     overflow: hidden;
-    transition: transform 0.3s cubic-bezier(0.22,1,0.36,1), color 0.3s, border-color 0.3s;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s, border-color 0.3s;
     background: transparent;
     color: var(--fg);
   }
-
   .pill-btn::after {
     content: '';
     position: absolute;
@@ -149,28 +244,18 @@
     background: var(--gold-gradient);
     transform: scaleY(0);
     transform-origin: bottom;
-    transition: transform 0.4s cubic-bezier(0.22,1,0.36,1);
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
     z-index: -1;
   }
-
-  .pill-btn:hover {
-    color: var(--bg);
-    border-color: var(--accent);
-    transform: translateY(-2px);
-  }
-  .pill-btn:hover::after { transform: scaleY(1); }
-
-  .pill-btn:active {
-    transform: scale(0.97);
-  }
+  .pill-btn:active { transform: scale(0.97); }
 
   .pill-btn-primary {
     background: var(--gold-gradient);
     background-size: 200% 100%;
     background-position: 0% 0%;
     border: 1px solid transparent;
-    color: var(--bg);
-    box-shadow: 0 4px 20px rgba(240,68,37,0.18), inset 0 1px 0 rgba(255,255,255,0.55);
+    color: var(--bg-deep); /* the gold fill is light, so the text is dark */
+    box-shadow: 0 4px 20px rgba(138, 98, 48, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.55);
     transition: background-position 0.6s, transform 0.3s, box-shadow 0.3s;
   }
   .pill-btn-primary::after { display: none; }
@@ -179,19 +264,12 @@
     position: absolute;
     top: 0; left: 0;
     width: 60%; height: 100%;
-    background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.3) 50%, transparent 60%);
+    background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.3) 50%, transparent 60%);
     transform: translateX(-150%);
-    transition: transform 0.8s cubic-bezier(0.22,1,0.36,1);
+    transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
     z-index: 1;
   }
-  .pill-btn-primary:hover {
-    background-position: 100% 0%;
-    transform: translateY(-2px);
-    box-shadow: 0 8px 40px rgba(240,68,37,0.28), inset 0 1px 0 rgba(255,255,255,0.65);
-  }
-  .pill-btn-primary:hover::before { transform: translateX(150%); }
   .pill-btn-primary > * { position: relative; z-index: 2; }
-
   .pill-btn-primary:active { transform: scale(0.97); }
 
   .icon-btn {
@@ -200,19 +278,41 @@
     justify-content: center;
     border-radius: 9999px;
     border: 1px solid var(--border);
-    background: rgba(255,253,248,0.76);
-    backdrop-filter: blur(8px);
+    background: var(--surface-glass); /* token-based, so it works on dark sections too; no backdrop blur */
+    color: var(--fg);
     min-width: 44px;
     min-height: 44px;
-    transition: all 0.3s cubic-bezier(0.22,1,0.36,1);
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s, box-shadow 0.3s;
   }
-  .icon-btn:hover {
-    border-color: var(--accent);
-    box-shadow: var(--glow);
-    transform: scale(1.08);
-  }
-  .icon-btn:active { transform: scale(0.95); }
+  .icon-btn:active { transform: scale(0.94); }
 
+  /* Hover only where hover really exists. On phones a tap no longer leaves buttons stuck in "hover". */
+  @media (hover: hover) and (pointer: fine) {
+    .pill-btn:hover {
+      color: var(--bg-deep);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    .pill-btn:hover::after { transform: scaleY(1); }
+
+    .pill-btn-primary:hover {
+      background-position: 100% 0%;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 40px rgba(138, 98, 48, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+    .pill-btn-primary:hover::before { transform: translateX(150%); }
+
+    .icon-btn:hover {
+      border-color: var(--accent);
+      box-shadow: var(--glow);
+      transform: scale(1.08);
+    }
+
+    .nav-link:hover { color: var(--accent-deep); }
+    .nav-link:hover::after { transform: scaleX(1); }
+  }
+
+  /* ------------------------------ Cards ------------------------------ */
   .image-card {
     border-radius: 28px;
     border: 1px solid var(--border);
@@ -220,63 +320,72 @@
     position: relative;
   }
 
+  /* ------------------------------ Forms ------------------------------ */
   .input-field {
     width: 100%;
-    background: rgba(255,248,238,0.86);
+    background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px 16px 16px 16px;
-    font-size: 14px;
+    border-radius: 14px;
+    padding: 14px 16px;
+    font-size: 16px; /* below 16px, iOS Safari zooms the page when the field is focused */
+    line-height: 1.4;
     color: var(--fg);
-    transition: border-color 0.3s, box-shadow 0.3s;
-    min-height: 44px;
+    min-height: 48px;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: border-color 0.3s, box-shadow 0.3s, background-color 0.3s;
+  }
+  @media (min-width: 768px) {
+    .input-field { font-size: 15px; }
   }
   .input-field::placeholder { color: var(--fg-faint); }
   .input-field:focus {
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(240,68,37,0.12);
+    box-shadow: 0 0 0 3px rgba(138, 98, 48, 0.18);
+    background-color: var(--bg);
   }
+  .input-field:disabled { opacity: 0.6; cursor: not-allowed; }
+  .input-field:-webkit-autofill,
+  .input-field:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--fg);
+    box-shadow: 0 0 0 1000px var(--surface-2) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+  select.input-field {
+    padding-right: 44px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2317251c' stroke-opacity='.6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+    background-size: 14px;
+  }
+  .theme-dark select.input-field {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23f6f0e5' stroke-opacity='.7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+  textarea.input-field { min-height: 7rem; line-height: 1.6; }
 
+  /* ------------------------------ Misc ------------------------------ */
   .glass {
     background: var(--surface-glass);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
 
-  .gold-text {
-    background: var(--gold-gradient);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-  }
-
-  .outline-text {
-    -webkit-text-stroke: 1px var(--accent);
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-  }
-
-  .glow-shadow {
-    box-shadow: var(--glow);
-  }
+  .glow-shadow { box-shadow: var(--glow); }
 
   .hairline-divider {
     height: 1px;
     background: linear-gradient(90deg, transparent, var(--accent), transparent);
   }
 
-  .layered-bg {
-    position: relative;
-  }
+  .layered-bg { position: relative; }
   .layered-bg::before {
     content: '';
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(60% 50% at 20% 0%, rgba(240,68,37,0.10), transparent),
-      radial-gradient(50% 40% at 90% 100%, rgba(255,138,69,0.08), transparent);
+      radial-gradient(60% 50% at 20% 0%, rgba(138, 98, 48, 0.10), transparent),
+      radial-gradient(50% 40% at 90% 100%, rgba(201, 160, 93, 0.10), transparent);
     pointer-events: none;
     z-index: 0;
   }
@@ -298,10 +407,8 @@
     background: var(--accent);
     transform: scaleX(0);
     transform-origin: left;
-    transition: transform 0.4s cubic-bezier(0.22,1,0.36,1);
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .nav-link:hover { color: var(--accent); }
-  .nav-link:hover::after { transform: scaleX(1); }
 }
 
 @layer utilities {
@@ -327,6 +434,92 @@
   .backface-hidden { backface-visibility: hidden; }
 }
 
+/* ===================== Shop v2 (outside @layer so Tailwind never purges it) ===================== */
+
+/* Soft blush backdrop. Use as a class on any section; remove that section's inline `background: var(--bg)` so the image shows. */
+.bg-blush {
+  background-color: var(--bg);
+  background-image: url('/images/bg-blush.svg');
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
+
+/* ------------------------------ Filter chips ------------------------------ */
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-glass);
+  color: var(--fg);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.2s ease, background-color 0.3s, color 0.3s, border-color 0.3s, box-shadow 0.3s;
+}
+.chip svg { width: 17px; height: 17px; flex: none; color: var(--accent-bright); transition: color 0.3s; }
+.chip:active { transform: scale(0.96); }
+.chip[data-active='true'] {
+  background: var(--accent-deep);
+  border-color: var(--accent-deep);
+  color: #fbf1e6;
+  box-shadow: 0 10px 22px -12px rgba(91, 15, 34, 0.7);
+}
+.chip[data-active='true'] svg { color: #fbf1e6; }
+@media (hover: hover) and (pointer: fine) {
+  .chip:not([data-active='true']):hover { border-color: var(--accent); background: var(--surface-2); }
+}
+
+/* ------------------------------ Product cards ------------------------------ */
+@keyframes pcPop { 0% { transform: scale(1); } 40% { transform: scale(1.32); } 100% { transform: scale(1); } }
+
+.pc {
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.45s ease, border-color 0.45s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.pc:has(.pc-main:active) { transform: scale(0.985); }
+.pc-img { transition: transform 1s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.pc-quick {
+  opacity: 0;
+  transform: translate3d(-50%, 14px, 0);
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+.pc-bag {
+  background: var(--accent-deep);
+  color: #fbf1e6;
+  box-shadow: 0 10px 20px -10px rgba(91, 15, 34, 0.75);
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.3s;
+}
+.pc-fav[data-on='true'] .pc-heart { animation: pcPop 0.45s ease; }
+
+@media (hover: hover) and (pointer: fine) {
+  .pc:hover {
+    transform: translate3d(0, -4px, 0);
+    box-shadow: 0 26px 42px -26px rgba(59, 17, 25, 0.4);
+    border-color: var(--border-strong);
+  }
+  .pc:hover .pc-img { transform: scale(1.06); }
+  .pc:hover .pc-quick { opacity: 1; transform: translate3d(-50%, 0, 0); }
+  .pc:hover .pc-bag { transform: scale(1.08); background: #6e1428; }
+  .pc[data-soldout='true']:hover { transform: none; box-shadow: none; border-color: var(--border); }
+  .pc[data-soldout='true']:hover .pc-img { transform: none; }
+  .pc[data-soldout='true']:hover .pc-quick { opacity: 0; }
+  .pc[data-soldout='true']:hover .pc-bag { transform: none; }
+}
+@media (hover: none) { .pc-quick { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .pc, .pc-img, .pc-quick, .pc-bag, .chip { transition: none; }
+  .pc-fav[data-on='true'] .pc-heart { animation: none; }
+}
+
 @media print {
   body * { visibility: hidden; }
   .print-slip, .print-slip * { visibility: visible; }
@@ -338,6 +531,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

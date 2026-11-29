@@ -1,26 +1,27 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 type ChipProps = {
   label: string;
   active?: boolean;
   onClick?: () => void;
+  icon?: ReactNode; // optional, new. Existing usages without an icon keep working.
+  className?: string;
 };
 
-export function Chip({ label, active, onClick }: ChipProps) {
+export function Chip({ label, active = false, onClick, icon, className }: ChipProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="inline-flex items-center justify-center rounded-pill border px-4 py-2 text-[10px] uppercase tracking-[0.2em] transition-all duration-300 min-h-[40px] whitespace-nowrap"
-      style={active
-        ? { borderColor: 'transparent', background: 'var(--gold-gradient)', color: 'var(--bg)', fontWeight: 500 }
-        : { borderColor: 'var(--border-strong)', color: 'var(--fg-muted)' }
-      }
-      onMouseEnter={(e) => { if (!active) { e.currentTarget.style.borderColor = 'var(--accent)'; e.currentTarget.style.color = 'var(--accent-bright)'; } }}
-      onMouseLeave={(e) => { if (!active) { e.currentTarget.style.borderColor = 'var(--border-strong)'; e.currentTarget.style.color = 'var(--fg-muted)'; } }}
+      aria-pressed={active}
+      data-active={active}
+      className={cn('chip', className)}
     >
-      {label}
+      {icon}
+      <span>{label}</span>
     </button>
   );
 }
