@@ -16,10 +16,11 @@ export async function PATCH(request: NextRequest) {
     }
 
     const supabase = getSupabaseServer();
-    const { error } = await supabase
-      .from('orders')
-      .update({ status: parsed.data.status as OrderStatus, updated_at: new Date().toISOString() })
-      .eq('id', parsed.data.orderId);
+    const { error } = await supabase.rpc('admin_update_order', {
+      p_order_id: parsed.data.orderId,
+      p_status: parsed.data.status as OrderStatus,
+      p_collect_cod: parsed.data.collectCod,
+    });
 
     if (error) {
       return NextResponse.json({ error: 'Could not update order.' }, { status: 500 });

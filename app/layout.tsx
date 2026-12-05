@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Bodoni_Moda, Outfit } from 'next/font/google';
+import { Bodoni_Moda, EB_Garamond, Outfit } from 'next/font/google';
 import './globals.css';
 import { SHOP } from '@/lib/config';
 import { SmoothScrollProvider } from '@/components/providers/SmoothScroll';
@@ -20,6 +20,12 @@ const display = Bodoni_Moda({
 const sans = Outfit({
   subsets: ['latin'],
   variable: '--font-sans',
+  display: 'swap',
+});
+const bodySerif = EB_Garamond({
+  subsets: ['latin'],
+  weight: ['500', '600'],
+  variable: '--font-body-serif',
   display: 'swap',
 });
 
@@ -75,7 +81,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
   return (
     // suppressHydrationWarning: the inline script below may add a class to <html> before React hydrates
-    <html lang="en" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${sans.variable} ${bodySerif.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: LOADER_FLAG }} />
         <script

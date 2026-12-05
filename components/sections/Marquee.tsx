@@ -12,16 +12,12 @@ const ITEMS = [
   'Real ingredients',
 ];
 
-// Deep green taken from your carousel overlay. Change it to your own token if you have one.
-const BG = '#1f3025';
 const CREAM = 'rgba(255,253,248,0.94)';
+const CREAM_SOFT = 'rgba(255,253,248,0.62)';
 
-function Star() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0 text-[var(--accent)]">
-      <path d="M12 0c.7 6.9 5.1 11.3 12 12-6.9.7-11.3 5.1-12 12-.7-6.9-5.1-11.3-12-12C6.9 11.3 11.3 6.9 12 0z" fill="currentColor" />
-    </svg>
-  );
+/** Thin divider between items (replaces the star ornament). */
+function Divider() {
+  return <span aria-hidden="true" className="block h-3 w-px shrink-0 bg-[var(--accent-bright)] opacity-70" />;
 }
 
 /** One full set of items, repeated twice so a single group is always wider than the screen. */
@@ -32,27 +28,20 @@ function Group({ hidden }: { hidden?: boolean }) {
       className="flex shrink-0 items-center motion-reduce:flex-wrap motion-reduce:justify-center"
     >
       {[0, 1].map((rep) =>
-        ITEMS.map((item, i) => {
-          const outlined = i % 2 === 1;
-          return (
+        ITEMS.map((item, i) => (
+          <span
+            key={`${rep}-${i}`}
+            className={`flex items-center gap-5 px-3.5 md:gap-8 md:px-5 ${rep === 1 ? 'motion-reduce:hidden' : ''}`}
+          >
             <span
-              key={`${rep}-${i}`}
-              className={`flex items-center gap-6 px-4 md:gap-9 md:px-6 ${rep === 1 ? 'motion-reduce:hidden' : ''}`}
+              className="font-display text-[15px] font-light italic tracking-wide md:text-xl"
+              style={{ color: i % 2 === 1 ? CREAM_SOFT : CREAM }}
             >
-              <span
-                className="font-display text-xl font-light italic md:text-3xl"
-                style={
-                  outlined
-                    ? { color: 'transparent', WebkitTextStroke: '1px rgba(255,253,248,0.6)' }
-                    : { color: CREAM }
-                }
-              >
-                {item}
-              </span>
-              <Star />
+              {item}
             </span>
-          );
-        })
+            <Divider />
+          </span>
+        ))
       )}
     </div>
   );
@@ -73,7 +62,7 @@ export function Marquee() {
 
     // Track = [group][group]. Moving it by -50% is exactly one group, so the loop is
     // seamless at any screen width, with no measuring and no font-load race.
-    const tl = gsap.to(track, { xPercent: -50, duration: 40, ease: 'none', repeat: -1 });
+    const tl = gsap.to(track, { xPercent: -50, duration: 48, ease: 'none', repeat: -1 });
 
     // Scroll velocity gives a smooth speed boost that decays on its own.
     let boost = 0;
@@ -113,10 +102,11 @@ export function Marquee() {
   return (
     <div
       ref={rootRef}
+      role="region"
       aria-label="Why customers choose Maison Gateaux"
-      className="overflow-hidden py-5 md:py-7"
+      className="overflow-hidden py-3.5 md:py-5"
       style={{
-        background: BG,
+        background: 'var(--bg-deep)',
         borderBlock: '1px solid rgba(255,253,248,0.08)',
         WebkitMaskImage: 'linear-gradient(to right, transparent, #000 7%, #000 93%, transparent)',
         maskImage: 'linear-gradient(to right, transparent, #000 7%, #000 93%, transparent)',

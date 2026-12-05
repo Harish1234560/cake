@@ -1,6 +1,6 @@
 # Maison Gateaux — Cake Shop Website
 
-A production-ready, mobile-first Next.js e-commerce website for a cake shop with scroll-video hero, 3D collection carousel, ordering flow, and admin dashboard.
+A mobile-first Next.js e-commerce website for a cake shop with scroll-video hero, 3D collection carousel, ordering flow, and admin dashboard.
 
 ## Tech Stack
 
@@ -10,8 +10,8 @@ A production-ready, mobile-first Next.js e-commerce website for a cake shop with
 - **Lenis** for smooth scrolling (desktop wheel/trackpad only, native touch on mobile)
 - **Zustand** with localStorage persistence for cart
 - **Zod** for shared client/server validation
-- **Supabase** for products, orders, enquiries, and reference photo storage
-- Bodoni Moda (display) + Outfit (body) fonts via Google Fonts
+- **Supabase** for products, orders, enquiries, private reference photo storage, and product image storage
+- Bodoni Moda (display), Outfit (sans), and EB Garamond (body serif) via `next/font/google`
 
 ## Local Setup
 
@@ -21,40 +21,26 @@ npm install
 
 ### Environment Variables
 
-Create a `.env` file (or use the provided `.env.example` as a template). The Supabase variables are pre-populated in the Bolt environment. You only need to add:
-
-```
-ADMIN_PASSWORD=your-strong-admin-password
-ADMIN_SESSION_SECRET=a-random-secret-string-for-signing-sessions
-```
-
-Supabase variables (already set):
-```
-SUPABASE_URL=...
-SUPABASE_ANON_KEY=...
-SUPABASE_SERVICE_ROLE_KEY=...
-SUPABASE_DB_URL=...
-```
+Copy `.env.example` to `.env.local` and set values from the Supabase project and secret manager. `SUPABASE_SERVICE_ROLE_KEY` is used only by server modules and must never be prefixed with `NEXT_PUBLIC_` or `VITE_`. Required variables are SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ADMIN_PASSWORD, ADMIN_SESSION_SECRET, and ORDER_ACCESS_SECRET. The signing secrets must differ and each contain at least 32 random characters. Keep the service-role key server-only. Missing configuration fails closed.
 
 ### Database Setup
 
-The Supabase project is already provisioned. The schema and seed data have been applied via migrations:
+Inspect the target project before applying SQL. For a new project without the original Maison Gateaux schema, apply `20261112023005_create_initial_schema.sql`, then `20261203090000_transactional_orders_and_admin.sql`. The intermediate `20261112023033_seed_products.sql` and product-image update migrations contain sample catalog data and should not be applied to production unless those demo rows and image changes are explicitly intended. For an existing project, apply only migrations that its schema does not already contain:
 
 - `supabase/migrations/20261112023005_create_initial_schema.sql` — tables, enums, RLS policies, storage bucket, order code function
+- `supabase/migrations/20261203090000_transactional_orders_and_admin.sql` — categories, normalized order items, payment collection, profile/role schema, RLS, product images bucket, transactional COD checkout, status transitions
+- `supabase/migrations/20261205181000_add_bakery_cake_products.sql` — upserts the 15 requested 500 g cakes and their Pexels images
 - `supabase/migrations/20261112023033_seed_products.sql` — 8 sample products
 
-Tables created:
-- **products** — cake catalog with variants, flavours, stock toggle, eggless option
-- **orders** — customer orders with items JSONB, delivery details, status tracking
-- **enquiries** — enquiry form submissions
+Database tables include products, categories, orders, normalized order_items, order_status_history, payment_collections, profiles, user_roles, store_settings, and enquiries. Historical `orders.items` snapshots remain and existing records are backfilled into order_items.
 
-RLS enabled on all tables:
-- `products`: public read-only (anon + authenticated)
-- `orders` and `enquiries`: service_role only (no public access)
+RLS is enabled on exposed tables. Public visitors can read active catalog rows. Authenticated users have own-row read policies for profiles, roles, and orders; clients have no role write policy. Guest order access uses a signed per-order HTTP-only cookie. Checkout and admin mutations use server routes and validated SQL functions. The service-role key is server-only.
+
+Apply migrations in order before starting the app. Validate on a local Supabase stack or disposable project first and back up production before applying. Seed migrations contain sample products, not imported production data.
 
 ### Run the dev server
 
-The dev server runs automatically in Bolt. To run locally:
+To run the development server locally:
 
 ```bash
 npm run dev
@@ -153,7 +139,7 @@ Visit `/admin` to access:
 - **Orders**: list, filter by status, view detail, change status, call/WhatsApp customer, print delivery slip
 - **Products**: toggle in-stock, edit name/description/variant prices
 
-Login requires `ADMIN_PASSWORD` env var. Session cookie is HMAC-signed, expires in 7 days. Login rate-limited to 5 attempts per 10 minutes per IP.
+Login requires `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET`. The session cookie is HMAC-signed and expires in 7 days. Login is rate-limited to 5 attempts per 10 minutes per IP. It remains a shared-password admin; customer Supabase Auth flows are not implemented.
 
 ## Deployment (Vercel)
 
@@ -162,10 +148,20 @@ Login requires `ADMIN_PASSWORD` env var. Session cookie is HMAC-signed, expires 
 3. Add environment variables in Vercel project settings:
    - `ADMIN_PASSWORD`
    - `ADMIN_SESSION_SECRET`
-   - Supabase variables (SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_DB_URL)
+   - `ORDER_ACCESS_SECRET`
+   - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
 4. Deploy
 
-Make sure your Supabase project allows connections from Vercel's IP range (usually enabled by default).
+Run and verify every SQL migration in the Supabase SQL editor or with the Supabase CLI. Confirm `reference-photos` is private and `product-images` is public for catalog delivery. Protect the service role key as a server-only secret. Take and verify a database backup before importing any existing business data.
+
+## Existing data export and import
+
+No Bolt connection or export is present in this workspace. Before importing, export categories, products, orders (including each order's `items` JSON array), and enquiries to UTF-8 JSON. Map legacy column names to the existing Supabase columns without changing UUIDs, order codes, timestamps, amounts, or image URLs. The importer accepts this root shape: `{"categories":[],"products":[],"orders":[],"enquiries":[]}`. Products need `slug`, `name`, `category` (category slug), and `variants`; orders need their original UUID `id`, `order_code`, and `items`. Keep any source backup until counts and sample relationships have been checked.
+
+For production, first confirm the existing schema and backup. Apply the initial schema only if the tables do not already exist, then apply the transactional migration. Apply the 15-cake catalog migration only if you want those sample products. Skip other sample seed and image-update migrations unless desired. Import only after confirming the target is otherwise empty or its upsert behavior is intended. Run `npm run import:bolt -- path/to/export.json` to perform category, product, order, item-snapshot, and enquiry upserts. The importer is repeatable and reports verified counts; it does not delete source records or copy image binaries. Existing image URLs must remain reachable or be copied to the product-images bucket and updated by an administrator.
+## Current migration scope
+
+No source Bolt credentials or export were supplied, so production data migration is unverified. Guest checkout uses a request UUID, advisory transaction lock, unique constraint, and one transaction for authoritative pricing, stock, order/item snapshots, and status history. COD begins pending and can be recorded collected only during delivery; cancellation restores tracked stock and collected orders cannot be cancelled until a refund workflow exists. Delivery fees, pincodes, and COD availability can be changed in the admin Settings page. Admin access remains the shared-password session; profiles and roles are schema groundwork, not customer account flows. Legacy orders retain their current status and JSON snapshots, but their historical transition times were not available in the source schema.
 
 ## Troubleshooting
 
@@ -191,8 +187,8 @@ Make sure your Supabase project allows connections from Vercel's IP range (usual
 - The `registerGsapPlugins()` function is guarded to run once
 
 ### Font loading
-- Fonts load via Google Fonts `<link>` tags in the layout (not next/font) for compatibility
-- If fonts fail to load, the fallbacks (serif/sans-serif) are applied
+- Fonts are bundled by `next/font/google` during the build
+- The configured fallback stacks apply if a font cannot be loaded
 
 ## Build Commands
 
@@ -216,5 +212,3 @@ npm run typecheck  # type check only
 8. **Reduced motion** — Enable prefers-reduced-motion in DevTools; the hero should show a static poster, no pinning or scrubbing
 9. **Slow 3G load** — Throttle to Slow 3G; the hero preloader should show percentage progress until 30% of frames load
 10. **iOS Safari address bar** — The hero and pinned sections use 100svh; the address bar collapse should not cause layout jumps
-#   c a k e  
- 

@@ -10,13 +10,27 @@ import { Reveal } from '@/components/ui/reveal';
 
 const STYLES = `
 @keyframes ctDraw{to{stroke-dashoffset:0}}
-@keyframes ctPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes ctPop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
 .ct-ring{stroke-dasharray:1;stroke-dashoffset:1;animation:ctDraw .7s ease-out forwards}
 .ct-tick{stroke-dasharray:1;stroke-dashoffset:1;animation:ctDraw .5s ease-out .55s forwards}
 .ct-pop{animation:ctPop .6s cubic-bezier(.2,.8,.2,1) both}
+
+.ct-btn{min-height:40px;transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s,filter .3s,border-color .3s}
+.ct-btn:active{transform:scale(.98)}
+@media (pointer:coarse){.ct-btn{min-height:44px}}
+@media (hover:hover) and (pointer:fine){
+  .ct-btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+  .ct-tile:hover{border-color:var(--accent)}
+}
+.ct-card{transition:border-color .3s,box-shadow .3s}
+@media (hover:hover) and (pointer:fine){
+  .ct-card:hover{border-color:var(--border-strong);box-shadow:0 18px 32px -24px rgba(59,17,25,.3)}
+}
+
 @media (prefers-reduced-motion:reduce){
   .ct-ring,.ct-tick{animation:none;stroke-dashoffset:0}
   .ct-pop{animation:none}
+  .ct-btn,.ct-card{transition:none}
 }
 `;
 
@@ -57,7 +71,7 @@ function PincodeCheck() {
 
   return (
     <div
-      className="rounded-[24px] border p-5"
+      className="ct-card rounded-xl border p-4 md:p-5"
       style={{ borderColor: 'var(--border)', background: 'var(--surface-1)' }}
     >
       <label htmlFor="pincode-check" className="caption mb-3 block">
@@ -72,12 +86,12 @@ function PincodeCheck() {
         value={pin}
         onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
         placeholder="Enter your 6-digit pincode"
-        className="input-field w-full text-[16px]"
+        className="input-field w-full"
       />
       <div aria-live="polite" className="min-h-[1.5rem] pt-3">
         {complete && (
           <p
-            className="flex items-start gap-2 text-sm"
+            className="flex items-start gap-2 text-[13.5px]"
             style={{ color: served ? '#2f7d4a' : 'var(--fg-muted)' }}
           >
             {served ? (
@@ -147,46 +161,46 @@ export function Contact() {
   };
 
   return (
-    <section id="contact" className="px-4 py-20 md:px-8 md:py-32" style={{ background: 'var(--bg)' }}>
+    <section id="contact" className="px-4 py-16 md:px-8 md:py-28" style={{ background: 'var(--bg)' }}>
       <style>{STYLES}</style>
 
       <div className="mx-auto max-w-content">
         <Reveal>
           <div className="accent-line" />
-          <h2 className="section-heading mb-3">
+          <h2 className="section-heading mb-2">
             Delivery &amp; <em className="h2-italic">Enquiry</em>
           </h2>
-          <p className="mb-10 text-center text-sm text-[var(--fg-muted)] md:mb-14">
+          <p className="mb-8 text-center text-[13.5px] text-[var(--fg-muted)] md:mb-12">
             We deliver across {SHOP.area}.
           </p>
         </Reveal>
 
-        <div className="grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-14">
+        <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-12">
           {/* ------------------------------ Left: reach + info ------------------------------ */}
-          <div className="space-y-5">
+          <div className="space-y-4">
             <Reveal>
               <div className="grid grid-cols-2 gap-3">
                 <a
                   href={`https://wa.me/${SHOP.whatsapp}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-16 items-center justify-center gap-3 rounded-2xl px-3 text-white transition duration-300 hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="ct-btn flex h-14 items-center justify-center gap-2.5 rounded-lg px-3 text-white"
                   style={{ background: '#1f9d55' }}
                 >
-                  <WhatsAppIcon className="h-6 w-6 shrink-0" />
+                  <WhatsAppIcon className="h-5 w-5 shrink-0" />
                   <span className="text-left leading-tight">
-                    <span className="block text-sm font-medium">WhatsApp</span>
-                    <span className="block text-[11px] tabular-nums opacity-85">{prettyPhone(SHOP.whatsapp)}</span>
+                    <span className="block text-[13px] font-medium">WhatsApp</span>
+                    <span className="block text-[10.5px] tabular-nums opacity-85">{prettyPhone(SHOP.whatsapp)}</span>
                   </span>
                 </a>
                 <a
                   href={`tel:+${SHOP.phone}`}
-                  className="flex h-16 items-center justify-center gap-3 rounded-2xl border px-3 transition duration-300 hover:-translate-y-0.5 active:scale-[0.98]"
+                  className="ct-btn ct-tile flex h-14 items-center justify-center gap-2.5 rounded-lg border px-3"
                   style={{ borderColor: 'var(--border-strong)' }}
                 >
                   <svg
-                    width="22"
-                    height="22"
+                    width="20"
+                    height="20"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -199,8 +213,8 @@ export function Contact() {
                     <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" />
                   </svg>
                   <span className="text-left leading-tight">
-                    <span className="block text-sm font-medium">Call us</span>
-                    <span className="block text-[11px] tabular-nums text-[var(--fg-muted)]">
+                    <span className="block text-[13px] font-medium">Call us</span>
+                    <span className="block text-[10.5px] tabular-nums text-[var(--fg-muted)]">
                       {prettyPhone(SHOP.phone)}
                     </span>
                   </span>
@@ -214,21 +228,21 @@ export function Contact() {
 
             <Reveal delay={0.16}>
               <div
-                className="divide-y divide-[var(--border)] overflow-hidden rounded-[24px] border"
+                className="ct-card divide-y divide-[var(--border)] overflow-hidden rounded-xl border"
                 style={{ borderColor: 'var(--border)', background: 'var(--surface-1)' }}
               >
                 {INFO.map(({ icon: Icon, title, lines, chips }) => (
-                  <div key={title} className="flex gap-4 p-5">
+                  <div key={title} className="flex gap-3.5 p-4 md:p-5">
                     <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
                       style={{ background: 'var(--surface-2)' }}
                     >
-                      <Icon className="h-5 w-5 text-[var(--accent)]" />
+                      <Icon className="h-[18px] w-[18px] text-[var(--accent)]" />
                     </span>
                     <div className="min-w-0">
                       <p className="caption">{title}</p>
                       {lines.map((line) => (
-                        <p key={line} className="mt-1.5 text-sm leading-6 text-[var(--fg-muted)]">
+                        <p key={line} className="mt-1 text-[13.5px] leading-6 text-[var(--fg-muted)]">
                           {line}
                         </p>
                       ))}
@@ -237,7 +251,7 @@ export function Contact() {
                           {chips.map((c) => (
                             <span
                               key={c}
-                              className="rounded-full border px-2.5 py-1 text-[11px] tabular-nums text-[var(--fg-muted)]"
+                              className="rounded-md border px-2 py-0.5 text-[11px] tabular-nums text-[var(--fg-muted)]"
                               style={{ borderColor: 'var(--border-strong)' }}
                             >
                               {c}
@@ -257,33 +271,33 @@ export function Contact() {
             {status === 'sent' ? (
               <div
                 ref={sentRef}
-                className="space-y-4 rounded-[28px] border p-8 text-center"
+                className="space-y-3 rounded-2xl border p-7 text-center"
                 style={{ background: 'var(--surface-1)', borderColor: 'var(--border-strong)' }}
               >
                 <svg
-                  width="64"
-                  height="64"
-                  viewBox="0 0 64 64"
+                  width="52"
+                  height="52"
+                  viewBox="0 0 56 56"
                   fill="none"
                   stroke="var(--accent)"
-                  strokeWidth="2.5"
+                  strokeWidth="2.2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   className="ct-pop mx-auto"
                   aria-hidden="true"
                 >
-                  <circle className="ct-ring" cx="32" cy="32" r="28" pathLength={1} />
-                  <path className="ct-tick" d="M20 33l8 8 16-17" pathLength={1} />
+                  <rect className="ct-ring" x="4" y="4" width="48" height="48" rx="12" pathLength={1} />
+                  <path className="ct-tick" d="M17 29l8 8 14-16" pathLength={1} />
                 </svg>
-                <p className="font-display text-2xl">Thank you for your enquiry</p>
-                <p className="text-sm text-[var(--fg-muted)]">We will get back to you on WhatsApp shortly.</p>
+                <p className="font-display text-xl md:text-2xl">Thank you for your enquiry</p>
+                <p className="text-[13.5px] text-[var(--fg-muted)]">We will get back to you on WhatsApp shortly.</p>
                 {waLink && (
                   <a
                     href={waLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-12 items-center justify-center gap-2.5 rounded-full px-7 text-sm font-medium transition active:scale-[0.97]"
-                    style={{ background: 'var(--fg)', color: 'var(--bg)' }}
+                    className="ct-btn inline-flex h-10 items-center justify-center gap-2 rounded-md px-5 text-[13px] font-medium"
+                    style={{ background: 'var(--accent-deep)', color: '#fbf1e6' }}
                   >
                     <WhatsAppIcon className="h-4 w-4" /> Send on WhatsApp too
                   </a>
@@ -292,7 +306,7 @@ export function Contact() {
             ) : (
               <form
                 onSubmit={handleSubmit}
-                className="relative space-y-4 rounded-[28px] border p-6 md:p-8"
+                className="ct-card relative space-y-4 rounded-2xl border p-5 md:p-7"
                 style={{ background: 'var(--surface-1)', borderColor: 'var(--border)' }}
               >
                 {/* honeypot */}
@@ -317,7 +331,7 @@ export function Contact() {
                     autoCapitalize="words"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="input-field text-[16px]"
+                    className="input-field"
                     placeholder="Your name"
                   />
                 </Field>
@@ -333,7 +347,7 @@ export function Contact() {
                     maxLength={10}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                    className="input-field text-[16px]"
+                    className="input-field"
                     placeholder="10-digit mobile number"
                   />
                 </Field>
@@ -343,7 +357,7 @@ export function Contact() {
                     required
                     value={occasion}
                     onChange={(e) => setOccasion(e.target.value)}
-                    className="input-field text-[16px]"
+                    className="input-field"
                   >
                     <option value="">Select occasion</option>
                     {OCCASIONS.map((o) => (
@@ -361,13 +375,13 @@ export function Contact() {
                     rows={4}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    className="input-field resize-none text-[16px]"
+                    className="input-field resize-none"
                     placeholder="Tell us what you need — cake type, size, date, any design ideas..."
                   />
                 </Field>
 
                 {status === 'error' && (
-                  <p role="alert" className="text-sm text-[var(--error)]">
+                  <p role="alert" className="text-[13.5px]" style={{ color: 'var(--error, #b3261e)' }}>
                     {errorMsg}
                   </p>
                 )}
@@ -375,8 +389,12 @@ export function Contact() {
                 <button
                   type="submit"
                   disabled={status === 'sending'}
-                  className="flex h-14 w-full items-center justify-center gap-2.5 rounded-full text-sm font-medium transition duration-300 active:scale-[0.985] disabled:opacity-70"
-                  style={{ background: 'var(--fg)', color: 'var(--bg)' }}
+                  className="ct-btn flex h-11 w-full items-center justify-center gap-2.5 rounded-md text-[13px] font-medium tracking-wide disabled:opacity-70 md:h-12"
+                  style={{
+                    background: 'linear-gradient(180deg,#7d1632,#560d22)',
+                    color: '#fbf1e6',
+                    boxShadow: '0 10px 20px -12px rgba(91,15,34,.8), inset 0 1px 0 rgba(255,255,255,.12)',
+                  }}
                 >
                   {status === 'sending' ? (
                     <>

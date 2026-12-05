@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useCart, cartLineTotal } from '@/store/cart';
-import { SHOP, DELIVERY_SLOTS, isPincodeServed, deliveryFeeFor } from '@/lib/config';
+import { SHOP, DELIVERY_SLOTS } from '@/lib/config';
 import { formatINR, getMinDeliveryDate } from '@/lib/format';
 import { Field } from '@/components/ui/field';
 import { buildOrderText, buildWhatsAppUrl } from '@/lib/order-text';
@@ -23,19 +24,31 @@ export default function CheckoutPage() {
   const [deliveryDate, setDeliveryDate] = useState('');
   const [timeSlot, setTimeSlot] = useState('');
   const [notes, setNotes] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'upi_on_delivery'>('cod');
+  const [paymentMethod] = useState<'cod'>('cod');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [waLink, setWaLink] = useState('');
+  const requestKey = useRef<string | null>(null);
+  const [storeConfig, setStoreConfig] = useState<{ fee: number; freeAbove: number; pincodes: string[]; codEnabled: boolean }>(
+    { fee: SHOP.deliveryFee, freeAbove: SHOP.freeDeliveryAbove, pincodes: [...SHOP.pincodes], codEnabled: true }
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/store-config', { cache: 'no-store' }).then((res) => res.ok ? res.json() : null).then((settings) => {
+      if (active && settings) setStoreConfig(settings);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   const maxLeadTime = useMemo(
     () => Math.max(...lines.map((l) => 6), SHOP.minNoticeNormal),
     [lines]
   );
   const minDate = getMinDeliveryDate(maxLeadTime);
-  const pincodeValid = pincode.length === 6 && isPincodeServed(pincode);
-  const pincodeBlocked = pincode.length === 6 && !isPincodeServed(pincode);
-  const deliveryFee = deliveryFeeFor(subtotal);
+  const pincodeValid = pincode.length === 6 && storeConfig.pincodes.includes(pincode);
+  const pincodeBlocked = pincode.length === 6 && !storeConfig.pincodes.includes(pincode);
+  const deliveryFee = subtotal >= storeConfig.freeAbove ? 0 : storeConfig.fee;
   const total = subtotal + deliveryFee;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -44,6 +57,10 @@ export default function CheckoutPage() {
 
     if (lines.length === 0) {
       setError('Your bag is empty.');
+      return;
+    }
+    if (!storeConfig.codEnabled) {
+      setError('Cash on Delivery is temporarily unavailable.');
       return;
     }
     if (!pincodeValid) {
@@ -56,6 +73,12 @@ export default function CheckoutPage() {
     }
 
     setSubmitting(true);
+    try {
+      requestKey.current ??= sessionStorage.getItem('mg:checkout-request') || crypto.randomUUID();
+      sessionStorage.setItem('mg:checkout-request', requestKey.current);
+    } catch {
+      requestKey.current ??= crypto.randomUUID();
+    }
 
     const items = lines.map((l) => ({
       productId: l.productId,
@@ -77,6 +100,7 @@ export default function CheckoutPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customerName: name,
+          idempotencyKey: requestKey.current,
           phone,
           address,
           landmark,
@@ -104,14 +128,16 @@ export default function CheckoutPage() {
         time_slot: timeSlot,
         payment_method: paymentMethod,
         items,
-        subtotal,
-        delivery_fee: deliveryFee,
-        total,
+        subtotal: data.subtotal,
+        delivery_fee: data.deliveryFee,
+        total: data.total,
         notes: notes || null,
       });
       setWaLink(buildWhatsAppUrl(SHOP.whatsapp, orderText));
 
       clear();
+      requestKey.current = null;
+      try { sessionStorage.removeItem('mg:checkout-request'); } catch { /* storage may be disabled */ }
       router.push(`/order/${data.orderId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to place order');
@@ -124,7 +150,7 @@ export default function CheckoutPage() {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-4 pt-20">
         <p className="font-display text-2xl">Your bag is empty</p>
-        <a href="/" className="pill-btn pill-btn-primary">Browse Cakes</a>
+        <Link href="/" className="pill-btn pill-btn-primary">Browse Cakes</Link>
       </div>
     );
   }
@@ -207,22 +233,16 @@ export default function CheckoutPage() {
               <div className="flex flex-col gap-2">
                 <label className="flex items-center gap-3 border border-border rounded-xl px-4 py-3 cursor-pointer hover:border-accent transition-colors">
                   <input type="radio" name="payment" value="cod"
-                    checked={paymentMethod === 'cod'}
-                    onChange={() => setPaymentMethod('cod')} />
+                    checked={paymentMethod === 'cod'} disabled={!storeConfig.codEnabled} readOnly />
                   <span className="text-sm">Cash on Delivery</span>
                 </label>
-                <label className="flex items-center gap-3 border border-border rounded-xl px-4 py-3 cursor-pointer hover:border-accent transition-colors">
-                  <input type="radio" name="payment" value="upi_on_delivery"
-                    checked={paymentMethod === 'upi_on_delivery'}
-                    onChange={() => setPaymentMethod('upi_on_delivery')} />
-                  <span className="text-sm">UPI on Delivery</span>
-                </label>
+                {!storeConfig.codEnabled && <p className="text-xs text-error">COD is temporarily unavailable.</p>}
               </div>
             </div>
 
             {error && <p className="text-sm text-error">{error}</p>}
 
-            <button type="submit" disabled={submitting || pincodeBlocked}
+            <button type="submit" disabled={submitting || pincodeBlocked || !storeConfig.codEnabled}
               className="pill-btn pill-btn-primary w-full disabled:opacity-50">
               {submitting ? 'Placing Order...' : `Place Order — ${formatINR(total)}`}
             </button>

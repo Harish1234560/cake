@@ -3,7 +3,7 @@ import { getSupabaseServer } from '@/lib/supabase';
 import { rateLimit } from '@/lib/rate-limit';
 
 const MAX_SIZE = 5 * 1024 * 1024;
-const VALID_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MIME_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 export async function POST(request: NextRequest) {
   const ip = request.headers.get('x-forwarded-for') || 'unknown';
@@ -23,13 +23,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'File too large. Max 5 MB.' }, { status: 400 });
     }
 
-    if (!VALID_TYPES.includes(file.type)) {
+    if (!MIME_EXT[file.type]) {
       return NextResponse.json({ error: 'Only JPG, PNG, and WebP allowed.' }, { status: 400 });
     }
 
     const supabase = getSupabaseServer();
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const fileName = `${crypto.randomUUID()}.${MIME_EXT[file.type]}`;
 
     const { data, error } = await supabase.storage
       .from('reference-photos')
@@ -39,11 +38,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Upload failed.' }, { status: 500 });
     }
 
-    const { data: urlData } = supabase.storage
+    const { data: urlData, error: signedUrlError } = await supabase.storage
       .from('reference-photos')
-      .getPublicUrl(data.path);
+      .createSignedUrl(data.path, 60 * 60);
+    if (signedUrlError || !urlData?.signedUrl) {
+      await supabase.storage.from('reference-photos').remove([data.path]);
+      return NextResponse.json({ error: 'Could not prepare a private image link.' }, { status: 500 });
+    }
 
-    return NextResponse.json({ url: urlData.publicUrl });
+    return NextResponse.json({ url: urlData.signedUrl, path: data.path });
   } catch {
     return NextResponse.json({ error: 'Internal error.' }, { status: 500 });
   }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import type { OrderRow, OrderStatus } from '@/lib/supabase';
 import { formatINR, formatDate, formatDateTime } from '@/lib/format';
 import { SHOP } from '@/lib/config';
@@ -173,6 +174,7 @@ export function OrderDetail({ order }: { order: OrderRow }) {
           <p className="text-sm text-muted">
             Payment: {order.payment_method === 'cod' ? 'Cash on Delivery' : 'UPI on Delivery'}
           </p>
+          <p className="text-sm text-muted">Payment status: {order.payment_status === 'paid' ? 'Collected' : 'Due on delivery'}</p>
           {order.notes && <p className="text-sm text-muted">Notes: {order.notes}</p>}
           <p className="text-xs text-muted">Placed: {formatDateTime(order.created_at)}</p>
         </div>
@@ -183,9 +185,9 @@ export function OrderDetail({ order }: { order: OrderRow }) {
         </a>
 
         <div className="text-center">
-          <a href="/" className="text-sm text-muted hover:text-accent transition-colors">
+          <Link href="/" className="text-sm text-muted hover:text-accent transition-colors">
             Back to shop
-          </a>
+          </Link>
         </div>
       </div>
     </div>

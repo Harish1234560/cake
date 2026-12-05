@@ -1,263 +1,531 @@
 'use client';
 
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import type { CSSProperties } from 'react';
-import Image from 'next/image';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import type { Product } from '@/lib/supabase';
-import { formatINR } from '@/lib/format';
 import { useSmoothScroll } from '@/components/providers/SmoothScroll';
-import { CATEGORIES, SHOP } from '@/lib/config';
-
-const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+import { SHOP } from '@/lib/config';
 
 /* -------------------------------------------------------------------------- */
-/*  CONFIG: edit these                                                          */
+/*  SCENES                                                                      */
+/*  Each scene has a desktop (d) and a mobile (m) variant. Images are PNG      */
+/*  plates in /public/images/hero. `match` finds the real product by name      */
+/*  (for the CTA and the price); `filter` is the shop fallback.                */
 /* -------------------------------------------------------------------------- */
-
-// The photo carries this design. Export it WITHOUT any text, header, badge or buttons baked in.
-// DESKTOP (landscape, ~2000px wide): cake in the right half, light backdrop.
-const HERO_IMAGE =
-  'https://images.pexels.com/photos/2144112/pexels-photo-2144112.jpeg?auto=compress&cs=tinysrgb&w=1920';
-// PHONES (portrait, ~1080x1400): cake in the right half, left side plain blush for the text. Leave '' to reuse HERO_IMAGE.
-const HERO_IMAGE_MOBILE = '';
-const HERO_ALT = 'A hand-finished cake from Maison Gateaux';
-// x% y% of the photo kept visible when cropped. Raise x to move the cake left.
-const HERO_FOCUS = '60% 45%'; // desktop
-const HERO_FOCUS_MOBILE = '72% 50%'; // phones and tablets
-// Optional short looping MP4 in /public (under ~3 MB). The photo shows first; the video fades in once playing.
-const HERO_VIDEO = '';
-// Optional transparent PNG of flowers for the bottom-right corner of the burgundy band (phones). Leave '' for none.
-const VELVET_IMAGE = '';
-
-// Badge on one collection card. It is a claim, so only keep a label that is true for you. Set to null for none.
-const FEATURED: { slug: string; label: string } | null = { slug: 'chocolate', label: 'Signature' };
-
-const EYEBROW = 'Luxury artisan bakery';
-const HEAD = ['A', 'little', 'piece', 'of', 'extraordinary.'] as const;
-const BREAK_BEFORE = 3; // line break before "of"
-const EM_INDEX = 4; // brass italic word
-const SUBLINE = ['Handcrafted cakes.', 'Unforgettable moments.'] as const;
-const DELIVERY = `Delivered by us across Bandra & Santacruz · Free delivery above ₹${SHOP.freeDeliveryAbove.toLocaleString('en-IN')}`;
-
-// Collection cards come from your real categories. Filter names match the Shop chips.
-const CATEGORY_FILTER: Record<string, string> = {
-  birthday: 'Birthday',
-  chocolate: 'Chocolate',
-  'fruit-cream': 'Fruit & Cream',
-  cupcakes: 'Cupcakes & Jars',
+type Variant = {
+  image: string;
+  eyebrow: string;
+  name: readonly [string, string];
+  text: readonly string[];
+  blurb: string;
+  notes: readonly string[];
+  match: RegExp;
+  filter: string;
 };
-const GRID_COLS = CATEGORIES.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4';
 
-const PETALS = [
-  { l: 58, t: 2, s: 16, dx: 70, dy: 46, rot: 300, sd: 0, u: 15 },
-  { l: 76, t: 6, s: 12, dx: -50, dy: 50, rot: -260, sd: 3.5, u: 17 },
-  { l: 42, t: 0, s: 14, dx: 40, dy: 44, rot: 340, sd: 7, u: 16 },
-  { l: 88, t: 10, s: 10, dx: -60, dy: 52, rot: 240, sd: 10, u: 18 },
-  { l: 66, t: 0, s: 13, dx: 30, dy: 48, rot: -300, sd: 5, u: 14 },
-  { l: 30, t: 4, s: 11, dx: 55, dy: 46, rot: 280, sd: 12, u: 19 },
+type Scene = { id: string; tone: 'light' | 'dark'; d: Variant; m: Variant };
+
+const IMG = '/images/hero';
+
+/* Longer copy per cake (edit freely) */
+const COPY = {
+  pistachio: {
+    blurb: 'Soft sponge folded with whipped pistachio cream and finished by hand, baked the morning it leaves our kitchen.',
+    notes: ['Pistachio cream', 'Soft sponge', 'Hand finished'],
+  },
+  vanilla: {
+    blurb: 'A light vanilla sponge layered with silky cream and dressed with delicate florals. Made for birthdays and quiet celebrations.',
+    notes: ['Vanilla bean', 'Silky cream', 'Floral finish'],
+  },
+  hazelnut: {
+    blurb: 'Dark chocolate sponge, roasted hazelnut praline and a glossy ganache. Rich without ever feeling heavy.',
+    notes: ['Dark chocolate', 'Roasted hazelnut', 'Praline crunch'],
+  },
+  mango: {
+    blurb: 'Airy sponge and silky mango mousse, brightened with fresh fruit. Light, tropical and made to order.',
+    notes: ['Fresh mango', 'Silky mousse', 'Light sponge'],
+  },
+} as const;
+
+const SCENES: Scene[] = [
+  {
+    id: 'pistachio-velvet',
+    tone: 'light',
+    d: {
+      image: `${IMG}/pistachio-velvet-desktop.png`,
+      eyebrow: 'Luxury artisan cakes',
+      name: ['Pistachio', 'Velvet'],
+      text: ['A rich blend of pistachio cream', 'and delicate layers.'],
+      ...COPY.pistachio,
+      match: /pistachio/i,
+      filter: 'All',
+    },
+    m: {
+      image: `${IMG}/pistachio-velvet-mobile.png`,
+      eyebrow: 'Luxury artisan cakes',
+      name: ['Pistachio', 'Velvet'],
+      text: ['A rich blend of', 'pistachio cream', 'and delicate layers.'],
+      ...COPY.pistachio,
+      match: /pistachio/i,
+      filter: 'All',
+    },
+  },
+  {
+    id: 'vanilla-blossom',
+    tone: 'light',
+    d: {
+      image: `${IMG}/vanilla-blossom-desktop.png`,
+      eyebrow: 'Signature collection',
+      name: ['Vanilla', 'Blossom'],
+      text: ['Classic vanilla sponge with', 'floral elegance.'],
+      ...COPY.vanilla,
+      match: /vanilla/i,
+      filter: 'Birthday',
+    },
+    m: {
+      image: `${IMG}/vanilla-blossom-mobile.png`,
+      eyebrow: 'Luxury artisan cakes',
+      name: ['Vanilla', 'Blossom'],
+      text: ['Classic vanilla', 'sponge with', 'floral elegance.'],
+      ...COPY.vanilla,
+      match: /vanilla/i,
+      filter: 'Birthday',
+    },
+  },
+  {
+    id: 'hazelnut-dream',
+    tone: 'dark',
+    d: {
+      image: `${IMG}/hazelnut-dream-desktop.png`,
+      eyebrow: 'Signature collection',
+      name: ['Hazelnut', 'Dream'],
+      text: ['Indulgent chocolate with', 'roasted hazelnut praline.'],
+      ...COPY.hazelnut,
+      match: /hazelnut|chocolate|truffle/i,
+      filter: 'Chocolate',
+    },
+    m: {
+      image: `${IMG}/hazelnut-dream-mobile.png`,
+      eyebrow: 'Luxury artisan cakes',
+      name: ['Hazelnut', 'Dream'],
+      text: ['Indulgent chocolate', 'with roasted', 'hazelnut praline.'],
+      ...COPY.hazelnut,
+      match: /hazelnut|chocolate|truffle/i,
+      filter: 'Chocolate',
+    },
+  },
+  {
+    // The two reference sheets disagree here: the desktop sheet shows a second vanilla cake,
+    // the mobile sheet shows Mango Eclat. Each breakpoint follows its own reference.
+    id: 'scene-four',
+    tone: 'light',
+    d: {
+      image: `${IMG}/vanilla-bean-desktop.png`,
+      eyebrow: 'Luxury artisan cakes',
+      name: ['Vanilla', 'Blossom'],
+      text: ['A timeless vanilla creation', 'with delicate floral notes.'],
+      ...COPY.vanilla,
+      match: /vanilla/i,
+      filter: 'Birthday',
+    },
+    m: {
+      image: `${IMG}/mango-eclat-mobile.png`,
+      eyebrow: 'Luxury artisan cakes',
+      name: ['Mango', 'Éclat'],
+      text: ['A tropical delight', 'with silky', 'mango mousse.'],
+      ...COPY.mango,
+      match: /mango|pineapple|fruit/i,
+      filter: 'Fruit & Cream',
+    },
+  },
 ];
 
+const AUTOPLAY_MS = 7000;
+
+const TRUST = ['Baked each morning', 'Eggless on request', 'Delivered by us'];
+
+/* Colours per tone (set as CSS variables on the hero) */
+const TONE: Record<Scene['tone'], Record<string, string>> = {
+  light: {
+    '--panel': '#f6efe2',
+    '--card': '#fbf4ec',
+    '--line': 'rgba(90,15,34,.16)',
+    '--muted': 'rgba(42,15,22,.7)',
+    '--ink': '#5a0f22',
+    '--g1': '#7a4a10',
+    '--g2': '#a97b36',
+    '--desc': '#2a0f16',
+    '--eyebrow': '#4a1522',
+    '--rule': '#b08a4a',
+    '--btn-bd': 'transparent',
+    '--link': '#3b1119',
+  },
+  dark: {
+    '--panel': '#3d0a17',
+    '--card': '#4a1121',
+    '--line': 'rgba(251,240,224,.2)',
+    '--muted': 'rgba(251,240,224,.72)',
+    '--ink': '#fbf0e0',
+    '--g1': '#e8bf78',
+    '--g2': '#f7e2b0',
+    '--desc': '#fbf0e0',
+    '--eyebrow': '#fbf0e0',
+    '--rule': '#d9b270',
+    '--btn-bd': 'rgba(251,240,224,.85)',
+    '--link': '#fbf0e0',
+  },
+};
+
 const css = (o: Record<string, string | number>) => o as unknown as CSSProperties;
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+const idx = (i: number) => css({ '--i': i });
 
 /* -------------------------------------------------------------------------- */
-/*  Styles. --b is the entrance delay: it waits for the page loader on the     */
-/*  first visit and starts immediately on later visits.                        */
+/*  Styles. Mobile-first. --p (0 to 1) is the scroll progress of the hero,    */
+/*  written from JS; the CSS turns it into parallax, fade and lift.           */
+/*  --b delays the first entrance until the page loader has finished.         */
 /* -------------------------------------------------------------------------- */
 const STYLES = `
-.hz{--b:1.2s;--blush:#f8e9dc;--wine:#5b0f22;--brass:#a8793a;--ink:#3b1119;--cw:min(40vw,190px);--hz-focus:${HERO_FOCUS_MOBILE}}
-@media (min-width:1024px){.hz{--hz-focus:${HERO_FOCUS}}}
+.hz{--b:1.2s;--p:0;position:relative;background:var(--panel);color:var(--ink);overflow:hidden;transition:background-color .9s ease}
 .hz[data-seen="true"],html.pl-skip .hz{--b:.05s}
-.hz :focus-visible{outline:2px solid var(--wine);outline-offset:3px}
+.hz :focus-visible{outline:2px solid currentColor;outline-offset:3px}
 
-@keyframes hzUp{from{transform:translate3d(0,115%,0)}to{transform:none}}
-@keyframes hzFade{from{opacity:0;transform:translate3d(0,18px,0)}to{opacity:1;transform:none}}
-@keyframes hzKb{from{transform:scale(1.12)}to{transform:scale(1.02)}}
-@keyframes hzLine{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes hzSpin{to{transform:rotate(360deg)}}
-@keyframes hzPetal{
-  0%{opacity:0;transform:translate3d(0,-6%,0) rotate(0deg)}
-  10%{opacity:.92}
-  88%{opacity:.8}
-  100%{opacity:0;transform:translate3d(var(--dx,40px),var(--dy,46svh),0) rotate(var(--rot,300deg))}
+.hz-wrap{position:relative;max-width:1240px;margin:0 auto;padding:calc(var(--header-height,64px) + 18px) 20px 4px}
+.hz-stage{display:grid;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+
+/* every scene sits in the same grid cell, so the stage is as tall as the tallest one */
+.hz-scene{grid-area:1/1;display:grid;gap:26px;align-content:start;min-width:0;visibility:hidden;pointer-events:none;transition:visibility 0s linear .9s}
+.hz-scene[data-state="prev"]{visibility:visible;transition:none}
+.hz-scene[data-state="on"]{visibility:visible;pointer-events:auto;transition:none}
+
+/* phone copy is the default, desktop copy takes over from 768px */
+.hz-d{display:none}
+.hz-m{display:block}
+
+/* ---- staggered reveal: each line leaves quickly, then arrives one after another ---- */
+.hz-rv{opacity:0;transform:translate3d(0,14px,0);transition:opacity .22s ease,transform .22s ease}
+.hz-scene[data-state="on"] .hz-rv{opacity:1;transform:none;
+  transition:opacity .7s ease calc(.3s + var(--i) * .08s),transform .85s cubic-bezier(.2,.8,.2,1) calc(.3s + var(--i) * .08s)}
+@keyframes hzFirst{from{opacity:0;transform:translate3d(0,16px,0)}}
+.hz[data-first="true"] .hz-scene[data-state="on"] .hz-rv{animation:hzFirst .9s cubic-bezier(.2,.8,.2,1) calc(var(--b) + var(--i) * .08s) backwards}
+
+/* ---- copy column: lifts and fades as the page scrolls ---- */
+.hz-col{display:flex;flex-direction:column;align-items:flex-start;transform:translate3d(0,calc(var(--p) * -40px),0);opacity:calc(1 - var(--p) * 1.4);will-change:transform,opacity}
+
+.hz-eyebrow{display:flex;align-items:center;gap:.9em;margin:0;color:var(--eyebrow);font-family:var(--font-sans),system-ui,sans-serif;font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase}
+.hz-eyebrow::before{content:'';width:28px;height:1px;background:var(--rule)}
+.hz-h{margin:14px 0 0;font-family:var(--font-display),Georgia,serif;font-weight:500;font-size:clamp(2.1rem,9vw,3.4rem);line-height:1.04;letter-spacing:-.012em;color:var(--ink)}
+.hz-h span{display:block}
+.hz-h em{font-style:italic;font-weight:500;padding-right:.08em;
+  background:linear-gradient(135deg,var(--g1),var(--g2) 55%,var(--g1));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+.hz-lead{margin:14px 0 0;max-width:30rem;font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:clamp(1.05rem,4.4vw,1.3rem);line-height:1.35;color:var(--desc)}
+.hz-blurb{margin:10px 0 0;max-width:32rem;font-family:var(--font-body-serif),Georgia,serif;font-size:14.5px;line-height:1.65;color:var(--muted)}
+
+.hz-notes{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.hz-notes li{padding:6px 11px;border:1px solid var(--line);border-radius:4px;font-family:var(--font-sans),system-ui,sans-serif;font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);transition:border-color .3s,color .3s,transform .3s cubic-bezier(.2,.8,.2,1)}
+
+.hz-ctas{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;margin-top:22px}
+
+/* primary button: compact, with a slow shine sweep on hover */
+.hz-btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:10px;height:44px;padding:0 22px;white-space:nowrap;border-radius:6px;color:#fbf1e6;border:1px solid var(--btn-bd);
+  background:linear-gradient(180deg,#7d1632,#560d22);box-shadow:0 12px 22px -14px rgba(60,6,20,.8),inset 0 1px 0 rgba(255,255,255,.12);
+  font-family:var(--font-body-serif),Georgia,serif;font-size:13.5px;font-weight:500;letter-spacing:.03em;-webkit-tap-highlight-color:transparent;
+  transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
+.hz-btn::before{content:'';position:absolute;top:0;left:0;width:55%;height:100%;pointer-events:none;
+  background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.2) 50%,transparent 60%);transform:translateX(-160%);transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+.hz-btn:active{transform:scale(.98)}
+.hz-arr{position:relative;display:inline-block;width:1em;height:1.5px;background:currentColor;flex:none;transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.hz-arr::after{content:'';position:absolute;right:.02em;top:50%;width:.46em;height:.46em;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:translateY(-50%) rotate(45deg)}
+.hz-arr.ne{width:.95em;transform:rotate(-45deg)}
+
+/* secondary link with an underline that grows */
+.hz-ghost{position:relative;display:inline-flex;align-items:center;gap:8px;height:44px;color:var(--link);text-decoration:none;white-space:nowrap;font-family:var(--font-body-serif),Georgia,serif;font-size:13.5px;font-weight:500;letter-spacing:.03em;-webkit-tap-highlight-color:transparent}
+.hz-ghost::after{content:'';position:absolute;left:0;right:0;bottom:9px;height:1px;background:currentColor;transform:scaleX(.3);transform-origin:left;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.hz-ghost:active{opacity:.7}
+
+.hz-trust{display:flex;flex-wrap:wrap;gap:8px 20px;width:100%;margin:22px 0 0;padding:16px 0 0;list-style:none;border-top:1px solid var(--line)}
+.hz-trust li{display:flex;align-items:center;gap:7px;font-family:var(--font-sans),system-ui,sans-serif;font-size:12px;font-weight:500;line-height:1.2;color:var(--muted)}
+.hz-trust svg{width:14px;height:14px;flex:none;color:var(--rule)}
+
+/* ---- image card: parallax inside, crossfade between scenes ---- */
+.hz-figwrap{position:relative;min-width:0}
+.hz-fig{position:relative;aspect-ratio:1/1.02;overflow:hidden;border-radius:12px;border:1px solid var(--line);background:var(--card);box-shadow:0 30px 50px -34px rgba(40,6,16,.55)}
+.hz-fig::after{content:'';position:absolute;inset:0;z-index:4;pointer-events:none;background:#1a0509;opacity:calc(var(--p) * .3)}
+.hz-par{position:absolute;inset:-5% 0;transform:translate3d(0,calc(var(--p) * 4%),0);will-change:transform}
+.hz-plate{position:absolute;inset:0;display:block;opacity:0;z-index:0;visibility:hidden;transition:opacity .9s ease,visibility 0s linear .9s}
+.hz-plate img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 76%;pointer-events:none;-webkit-user-drag:none;transition:transform 1.4s cubic-bezier(.2,.8,.2,1)}
+.hz-scene[data-state="prev"] .hz-plate{opacity:1;z-index:1;visibility:visible;transition:none}
+.hz-scene[data-state="on"] .hz-plate{opacity:1;z-index:2;visibility:visible;transition:opacity .9s ease,visibility 0s;animation:hzSettle 9s cubic-bezier(.2,.6,.2,1) both}
+@keyframes hzSettle{from{transform:scale(1.05)}to{transform:scale(1)}}
+
+/* floating info card */
+.hz-cardw{position:absolute;left:12px;bottom:12px;z-index:5;display:none}
+.hz-cardw.hz-m{display:block}
+.hz-card{display:flex;flex-direction:column;gap:3px;min-width:170px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);box-shadow:0 18px 30px -20px rgba(40,6,16,.6);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.hz-card small{font-family:var(--font-sans),system-ui,sans-serif;font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.hz-card strong{font-family:var(--font-display),Georgia,serif;font-size:17px;font-weight:500;line-height:1.2}
+.hz-card span{font-family:var(--font-sans),system-ui,sans-serif;font-size:12px;color:var(--muted)}
+
+/* ---- slide rail with autoplay progress ---- */
+.hz-rail{display:grid;margin-top:26px;border-top:1px solid var(--line);opacity:calc(1 - var(--p) * 2)}
+.hz-tab{position:relative;display:flex;align-items:baseline;gap:10px;min-height:48px;padding:14px 8px 14px 0;text-align:left;background:none;border:0;color:inherit;opacity:.55;transition:opacity .3s;-webkit-tap-highlight-color:transparent}
+.hz-tab[aria-current="true"]{opacity:1}
+.hz-tab b{font-family:var(--font-sans),system-ui,sans-serif;font-size:11px;font-weight:600;letter-spacing:.14em;font-variant-numeric:tabular-nums}
+.hz-tab span{display:none;font-family:var(--font-display),Georgia,serif;font-style:italic;font-size:14px;line-height:1.2}
+.hz-fill{position:absolute;left:0;right:8px;top:-1px;height:2px;background:var(--ink);transform:scaleX(0);transform-origin:left}
+.hz-tab[aria-current="true"] .hz-fill{animation:hzFill ${AUTOPLAY_MS}ms linear forwards}
+.hz[data-paused="true"] .hz-fill{animation-play-state:paused}
+@keyframes hzFill{to{transform:scaleX(1)}}
+
+/* ---- desktop ---- */
+@media (min-width:640px){
+  .hz-tab span{display:block}
+}
+@media (min-width:768px){
+  .hz-wrap{padding:calc(var(--header-height,76px) + 28px) 40px 6px}
+  .hz-scene{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:64px;align-items:center}
+  .hz-d{display:block}
+  .hz-m{display:none}
+  .hz-h{font-size:clamp(2.6rem,4.6vw,4rem)}
+  .hz-lead{font-size:clamp(1.15rem,1.7vw,1.4rem)}
+  .hz-blurb{font-size:15px}
+  .hz-fig{aspect-ratio:1/.96}
+  .hz-plate img{object-position:84% 50%}
+  .hz-cardw{left:-28px;bottom:36px}
+  .hz-cardw.hz-d{display:block}
+  .hz-cardw.hz-m{display:none}
+  .hz-rail{margin-top:34px}
 }
 
-/* Media: fills the whole hero on phones; on desktop the right 62%, fading into the blush on its left edge */
-.hz .hz-media{position:absolute;inset:0;z-index:0;overflow:hidden}
-.hz .hz-media-in{position:absolute;left:0;right:0;top:-8%;bottom:0}
-@media (min-width:1024px){
-  .hz .hz-media{left:auto;width:62%;
-    -webkit-mask-image:linear-gradient(to right,transparent 0%,#000 30%);
-    mask-image:linear-gradient(to right,transparent 0%,#000 30%)}
-}
-.hz .hz-kb{animation:hzKb 24s cubic-bezier(.2,.6,.2,1) both;will-change:transform}
-.hz .hz-vid{opacity:0;transition:opacity 1.2s ease}
-.hz[data-paused="true"] .hz-kb,
-.hz[data-paused="true"] .hz-petal,
-.hz[data-paused="true"] .hz-spin{animation-play-state:paused}
-
-.hz .hz-petal{position:absolute;opacity:0;border-radius:70% 0 70% 0;background:linear-gradient(135deg,#e4788f,#9c2243);
-  animation:hzPetal var(--u,16s) linear calc(var(--b) + var(--sd,0s)) infinite;will-change:transform,opacity}
-.hz .hz-spin{animation:hzSpin 40s linear infinite}
-
-/* Soft light rays on the wall (desktop) */
-.hz .hz-rays{position:absolute;inset:0;z-index:0;pointer-events:none;display:none;
-  background:linear-gradient(105deg,transparent 14%,rgba(255,255,255,.34) 24%,transparent 36%,rgba(255,255,255,.2) 47%,transparent 58%)}
-@media (min-width:1024px){.hz .hz-rays{display:block}}
-
-/* Headline */
-.hz .hz-h1{font-size:clamp(1.75rem,7.3vw,3.4rem);line-height:1.04;letter-spacing:-.012em;color:var(--wine);white-space:nowrap}
-@media (min-width:1024px){.hz .hz-h1{font-size:clamp(3.4rem,min(5.7vw,11.8svh),7.2rem);line-height:.98}}
-.hz .hz-w{display:inline-block;overflow:hidden;padding:0 .06em .16em 0;margin-right:.2em;vertical-align:bottom}
-.hz .hz-w>span{display:inline-block;transform:translate3d(0,115%,0);animation:hzUp 1.15s cubic-bezier(.16,1,.3,1) calc(var(--b) + var(--i,0) * 80ms) forwards}
-.hz .hz-f{opacity:0;animation:hzFade 1s cubic-bezier(.2,.8,.2,1) calc(var(--b) + var(--d,0s)) forwards}
-.hz .hz-rule{transform-origin:left;transform:scaleX(0);animation:hzLine 1s cubic-bezier(.65,0,.35,1) calc(var(--b) + .1s) forwards}
-.hz .hz-em{font-style:italic;font-weight:400;padding-right:.06em;
-  background:linear-gradient(135deg,#8f5f26 0%,#c49a55 50%,#8f5f26 100%);
-  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
-.hz .hz-em-l{font-style:italic;font-weight:400;padding-right:.06em;
-  background:linear-gradient(135deg,#d9b27a 0%,#f6e6bd 50%,#d9b27a 100%);
-  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
-
-.hz .hz-sub{font-family:var(--font-display),serif;font-size:clamp(1.05rem,4.6vw,1.3rem);line-height:1.4;color:var(--ink)}
-@media (min-width:1024px){.hz .hz-sub{font-size:clamp(1.2rem,1.55vw,1.5rem)}}
-
-.hz .hz-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:52px;padding:0 22px;border-radius:999px;
-  background:var(--wine);color:#fbf1e6;font-family:var(--font-display),serif;font-size:15px;white-space:nowrap;
-  box-shadow:0 18px 34px -18px rgba(91,15,34,.85);
-  transition:transform .3s cubic-bezier(.2,.8,.2,1),background-color .3s,box-shadow .3s}
-@media (min-width:1024px){.hz .hz-btn{height:56px;padding:0 30px;font-size:17px;gap:12px}}
-.hz .hz-btn:active{transform:scale(.97)}
-.hz .hz-btn svg{transition:transform .4s cubic-bezier(.2,.8,.2,1)}
-.hz .hz-link{display:inline-flex;align-items:center;min-height:44px;font-family:var(--font-display),serif;font-size:16px;color:var(--wine);
-  text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
-
-/* Collection rail: native swipe + snap. Phones centre the first card; desktop is a plain grid. */
-.hz .hz-rail{padding-inline:calc((100vw - var(--cw)) / 2);overscroll-behavior-x:contain}
-@media (min-width:1024px){.hz .hz-rail{padding-inline:0}}
-.hz .hz-card{transition:transform .3s cubic-bezier(.2,.8,.2,1),background-color .3s,box-shadow .3s}
-.hz .hz-card:active{transform:scale(.985)}
-.hz .hz-card-img{transition:transform 1s cubic-bezier(.2,.8,.2,1)}
-.hz .hz-arrow{transition:background-color .3s,color .3s,transform .4s cubic-bezier(.2,.8,.2,1)}
-.hz .hz-nav{background:rgba(251,244,236,.95);border:1px solid var(--brass);color:var(--wine);box-shadow:0 10px 22px -12px rgba(91,15,34,.5);transition:transform .2s ease,opacity .3s ease}
-.hz .hz-nav:active{transform:scale(.92)}
-.hz .hz-nav:disabled{opacity:.3}
-@media (max-width:1023px){
-  /* --k = how close a card is to the centre (0..1), set from the scroll position by JS */
-  .hz .hz-slide{transform:scale(calc(.9 + var(--k,1) * .1));transform-origin:50% 55%;will-change:transform}
-  .hz .hz-slide .hz-card{opacity:calc(.72 + var(--k,1) * .28);
-    box-shadow:0 0 0 calc(var(--k,1) * 3px) rgba(255,255,255,.95),0 22px 36px -22px rgba(91,15,34,calc(var(--k,1) * .55))}
-}
-
+/* ---- hover effects only where hover really exists; touch gets press states only ---- */
 @media (hover:hover) and (pointer:fine){
-  .hz .hz-btn:hover{transform:translateY(-2px);background:#6e1428;box-shadow:0 24px 40px -18px rgba(91,15,34,.9)}
-  .hz .hz-btn:hover svg{transform:translate3d(4px,0,0)}
-  .hz .hz-link:hover{color:var(--brass)}
-  .hz .hz-card:hover .hz-card-img{transform:scale(1.07)}
-  .hz .hz-card:hover .hz-arrow{background:var(--wine);color:#fbf1e6;transform:translate3d(3px,0,0)}
+  .hz-btn:hover{transform:translateY(-1px);box-shadow:0 16px 26px -14px rgba(60,6,20,.85),inset 0 1px 0 rgba(255,255,255,.16)}
+  .hz-btn:hover::before{transform:translateX(260%)}
+  .hz-btn:hover .hz-arr{transform:translate3d(4px,0,0)}
+  .hz-ghost:hover::after{transform:scaleX(1)}
+  .hz-ghost:hover .hz-arr.ne{transform:translate3d(3px,-3px,0) rotate(-45deg)}
+  .hz-notes li:hover{border-color:var(--rule);color:var(--ink);transform:translateY(-1px)}
+  .hz-fig:hover .hz-plate img{transform:scale(1.04)}
+  .hz-figwrap:hover .hz-card{transform:translate3d(0,-3px,0);box-shadow:0 24px 36px -20px rgba(40,6,16,.65)}
+  .hz-tab:hover{opacity:.9}
 }
 
 @media (prefers-reduced-motion:reduce){
-  .hz .hz-w>span{transform:none;animation:none}
-  .hz .hz-f{opacity:1;animation:none}
-  .hz .hz-rule{transform:none;animation:none}
-  .hz .hz-kb{animation:none;transform:scale(1.04)}
-  .hz .hz-petal,.hz .hz-vid{display:none}
-  .hz .hz-spin{animation:none}
-  .hz .hz-card,.hz .hz-card-img,.hz .hz-arrow,.hz .hz-nav,.hz .hz-btn{transition:none}
+  .hz *,.hz *::before,.hz *::after{transition:none!important;animation:none!important}
+  .hz-rv{transform:none}
+  .hz-tab[aria-current="true"] .hz-fill{transform:none}
 }
 `;
 
 /* -------------------------------------------------------------------------- */
-function Ornament({ className }: { className?: string }) {
+function Tick() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
-      <path
-        d="M12 0c.7 6.9 5.1 11.3 12 12-6.9.7-11.3 5.1-12 12-.7-6.9-5.1-11.3-12-12C6.9 11.3 11.3 6.9 12 0z"
-        fill="currentColor"
-      />
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
     </svg>
   );
 }
 
-const Arrow = ({ size = 16 }: { size?: number }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.7"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M5 12h14" />
-    <path d="m12 5 7 7-7 7" />
-  </svg>
-);
-
-function Badge({ className }: { className: string }) {
-  const pathId = `hzb-${useId().replace(/:/g, '')}`;
+function Copy({
+  v,
+  cls,
+  onDiscover,
+}: {
+  v: Variant;
+  cls: 'hz-d' | 'hz-m';
+  onDiscover: (v: Variant) => void;
+}) {
   return (
-    <div aria-hidden="true" className={`relative ${className}`} style={{ color: 'var(--brass)' }}>
-      <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full">
-        <circle cx="60" cy="60" r="58" fill="rgba(251,244,236,.55)" stroke="currentColor" strokeWidth="1" opacity=".85" />
-      </svg>
-      <svg viewBox="0 0 120 120" className="hz-spin absolute inset-0 h-full w-full">
-        <defs>
-          <path id={pathId} d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0" />
-        </defs>
-        <text fontSize="9.5" fontWeight="500" fill="currentColor">
-          <textPath href={`#${pathId}`} textLength="268" lengthAdjust="spacing">
-            HANDCRAFTED · WITH LOVE ·
-          </textPath>
-        </text>
-      </svg>
-      <Ornament className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 lg:h-6 lg:w-6" />
+    <div className={cls}>
+      <div className="hz-col">
+        <p className="hz-eyebrow hz-rv" style={idx(0)}>
+          {v.eyebrow}
+        </p>
+        <div className="hz-h hz-rv" role="heading" aria-level={2} style={idx(1)}>
+          <span>{v.name[0]}</span>
+          <span>
+            <em>{v.name[1]}</em>
+          </span>
+        </div>
+        <p className="hz-lead hz-rv" style={idx(2)}>
+          {v.text.join(' ')}
+        </p>
+        <p className="hz-blurb hz-rv" style={idx(3)}>
+          {v.blurb}
+        </p>
+        <ul className="hz-notes hz-rv" style={idx(4)} aria-label="Flavour notes">
+          {v.notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+        <div className="hz-ctas hz-rv" style={idx(5)}>
+          <button type="button" className="hz-btn" onClick={() => onDiscover(v)} aria-label={`Discover ${v.name.join(' ')}`}>
+            Discover This Cake
+            <i className="hz-arr" aria-hidden="true" />
+          </button>
+          <a href="#contact" className="hz-ghost">
+            Custom orders
+            <i className="hz-arr ne" aria-hidden="true" />
+          </a>
+        </div>
+        <ul className="hz-trust hz-rv" style={idx(6)}>
+          {TRUST.map((t) => (
+            <li key={t}>
+              <Tick />
+              {t}
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-export function ScrollHero({ products }: { products?: Product[] }) {
-  const smoothScroll = useSmoothScroll();
-  const ref = useRef<HTMLElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const railRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [edge, setEdge] = useState({ start: true, end: false });
+function Card({ v, cls, price }: { v: Variant; cls: 'hz-d' | 'hz-m'; price: number | null }) {
+  const priceLine = price != null ? `From ₹${price.toLocaleString('en-IN')}` : 'Made to order';
+  return (
+    <div className={`hz-cardw hz-rv ${cls}`} style={idx(7)}>
+      <div className="hz-card">
+        <small>{v.eyebrow}</small>
+        <strong>{v.name.join(' ')}</strong>
+        <span>
+          {priceLine} · {SHOP.minNoticeNormal}h notice
+        </span>
+      </div>
+    </div>
+  );
+}
 
-  // Lowest price per category, only when products are passed in (<ScrollHero products={products} />)
-  const fromPrice = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const p of products ?? []) {
-      if (!p.variants?.length) continue;
-      const min = Math.min(...p.variants.map((v) => v.price));
-      if (!Number.isFinite(min)) continue;
-      const key = String(p.category);
-      map[key] = map[key] === undefined ? min : Math.min(map[key], min);
-    }
-    return map;
+type PauseKey = 'hover' | 'focus' | 'touch' | 'off' | 'hidden';
+
+type Props = {
+  products?: Product[];
+  /** Optional: which scene to show first (also used for visual testing). */
+  startAt?: number;
+};
+
+export function ScrollHero({ products, startAt = 0 }: Props) {
+  const smooth = useSmoothScroll();
+  const n = SCENES.length;
+
+  const rootRef = useRef<HTMLElement>(null);
+  const sceneRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const pauseRef = useRef<Record<PauseKey, boolean>>({ hover: false, focus: false, touch: false, off: false, hidden: false });
+  const touchTimer = useRef<number | undefined>(undefined);
+  const touch = useRef<{ x: number; y: number; id: number } | null>(null);
+
+  const [active, setActive] = useState(Math.min(Math.max(startAt, 0), n - 1));
+  const [prev, setPrev] = useState(-1);
+  const [loadRest, setLoadRest] = useState(false);
+
+  const go = useCallback(
+    (i: number) => {
+      const next = (i + n) % n;
+      setActive((cur) => {
+        if (cur !== next) setPrev(cur);
+        return next;
+      });
+    },
+    [n]
+  );
+
+  /* Autoplay is driven by the progress line's CSS animation; this flag pauses it */
+  const setPause = useCallback((key: PauseKey, value: boolean) => {
+    pauseRef.current[key] = value;
+    const s = pauseRef.current;
+    rootRef.current?.setAttribute('data-paused', String(s.hover || s.focus || s.touch || s.off || s.hidden));
+  }, []);
+
+  /* Real prices from the matching product (cheapest variant) */
+  const prices = useMemo(() => {
+    const find = (v: Variant): number | null => {
+      const p = products?.find((x) => v.match.test(x.name));
+      const list = p?.variants?.map((x) => x.price) ?? [];
+      return list.length ? Math.min(...list) : null;
+    };
+    return SCENES.map((s) => ({ d: find(s.d), m: find(s.m) }));
   }, [products]);
 
-  // Loader already played this session: start the entrance immediately (runs before paint)
-  useIsoLayoutEffect(() => {
+  /* The loader has already played this session: start the first entrance immediately */
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
     try {
-      if (window.sessionStorage.getItem('mg:intro') === '1') ref.current?.setAttribute('data-seen', 'true');
+      if (window.sessionStorage.getItem('mg:intro') === '1') el.setAttribute('data-seen', 'true');
     } catch {
       /* storage blocked: treat as first visit */
     }
+    el.setAttribute('data-first', 'true');
+    const t = window.setTimeout(() => el.removeAttribute('data-first'), 3200);
+    return () => window.clearTimeout(t);
   }, []);
+
+  /* Only the first plate loads up front; the others wait for an idle moment after it has loaded */
+  useEffect(() => {
+    const start = () => setLoadRest(true);
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const later = () => (w.requestIdleCallback ? w.requestIdleCallback(start, { timeout: 2500 }) : window.setTimeout(start, 1200));
+    if (document.readyState === 'complete') later();
+    else window.addEventListener('load', later, { once: true });
+    return () => window.removeEventListener('load', later);
+  }, []);
+
+  /* Pause autoplay while off-screen or in a hidden tab */
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setPause('off', !e?.isIntersecting), { threshold: 0.2 });
+    io.observe(el);
+    const onVis = () => setPause('hidden', document.hidden);
+    onVis();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [setPause]);
+
+  /* Scroll-linked animation: writes --p (0 to 1) on the hero; CSS does the rest */
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let raf = 0;
+    let last = -1;
+    const update = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect();
+      const p = Math.min(Math.max(-r.top / (r.height || 1), 0), 1);
+      if (p === last) return;
+      last = p;
+      el.style.setProperty('--p', p.toFixed(4));
+    };
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  /* Inactive scenes are inert: not focusable, hidden from screen readers */
+  useEffect(() => {
+    sceneRefs.current.forEach((el, i) => el?.toggleAttribute('inert', i !== active));
+  }, [active]);
+
+  /* Header colour: light text over the dark Hazelnut scene (rules are in globals.css) */
+  useEffect(() => {
+    document.documentElement.dataset.heroTone = SCENES[active].tone;
+    return () => {
+      delete document.documentElement.dataset.heroTone;
+    };
+  }, [active]);
+
+  /* Clear any pending touch timer on unmount */
+  useEffect(() => () => window.clearTimeout(touchTimer.current), []);
 
   /* Scroll to #shop and set the filter (same behaviour as before) */
   const goShop = useCallback(
@@ -265,555 +533,142 @@ export function ScrollHero({ products }: { products?: Product[] }) {
       const params = new URLSearchParams({ filter });
       const url = `/?${params.toString()}#shop`;
       if (window.location.pathname === '/') {
-        if (smoothScroll) smoothScroll.scrollTo('#shop', { offset: -80 });
+        if (smooth) smooth.scrollTo('#shop', { offset: -80 });
         else document.querySelector('#shop')?.scrollIntoView({ behavior: 'smooth' });
         window.dispatchEvent(new CustomEvent('set-filter', { detail: filter }));
       } else {
         window.location.href = url;
       }
     },
-    [smoothScroll]
+    [smooth]
   );
 
-  /* Collection rail: card scale follows the scroll position; the featured card starts centred */
-  useIsoLayoutEffect(() => {
-    const rail = railRef.current;
-    if (!rail) return;
-    const mq = window.matchMedia('(max-width: 1023px)');
-    let raf = 0;
+  /* "Discover This Cake": opens the real product if it exists, otherwise the matching shop filter */
+  const discover = useCallback(
+    (v: Variant) => {
+      const product = products?.find((p) => v.match.test(p.name));
+      if (product) window.dispatchEvent(new CustomEvent('open-product', { detail: String(product.id) }));
+      else goShop(v.filter);
+    },
+    [products, goShop]
+  );
 
-    const geometry = () => {
-      const first = rail.firstElementChild as HTMLElement | null;
-      if (!first) return null;
-      const gap = parseFloat(getComputedStyle(rail).columnGap) || 12;
-      return { step: first.offsetWidth + gap, count: rail.children.length };
-    };
-
-    const update = () => {
-      raf = 0;
-      const slides = Array.from(rail.children) as HTMLElement[];
-      if (!mq.matches) {
-        slides.forEach((s) => s.style.removeProperty('--k'));
-        return;
-      }
-      const g = geometry();
-      if (!g) return;
-      const pos = rail.scrollLeft / g.step;
-      slides.forEach((s, i) => s.style.setProperty('--k', clamp(1 - Math.abs(i - pos), 0, 1).toFixed(3)));
-      const start = pos < 0.4;
-      const end = pos > g.count - 1.4;
-      setEdge((e) => (e.start === start && e.end === end ? e : { start, end }));
-    };
-    const schedule = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-
-    if (mq.matches && FEATURED) {
-      const idx = CATEGORIES.findIndex((c) => c.slug === FEATURED.slug);
-      const g = geometry();
-      if (idx > 0 && g) rail.scrollLeft = idx * g.step;
-    }
-    update();
-
-    rail.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    mq.addEventListener('change', schedule);
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-      rail.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-      mq.removeEventListener('change', schedule);
-    };
-  }, []);
-
-  const stepRail = (dir: -1 | 1) => {
-    const rail = railRef.current;
-    const first = rail?.firstElementChild as HTMLElement | null;
-    if (!rail || !first) return;
-    const gap = parseFloat(getComputedStyle(rail).columnGap) || 12;
-    rail.scrollBy({ left: dir * (first.offsetWidth + gap), behavior: 'smooth' });
+  /* Swipe (touch and pen) and arrow keys */
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse') return;
+    window.clearTimeout(touchTimer.current);
+    setPause('touch', true);
+    touch.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  };
+  const endTouch = () => {
+    window.clearTimeout(touchTimer.current);
+    touchTimer.current = window.setTimeout(() => setPause('touch', false), 6000);
+  };
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const t = touch.current;
+    touch.current = null;
+    if (e.pointerType !== 'mouse') endTouch();
+    if (!t || t.id !== e.pointerId) return;
+    const dx = e.clientX - t.x;
+    const dy = e.clientY - t.y;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) go(active + (dx < 0 ? 1 : -1));
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'ArrowRight') go(active + 1);
+    else if (e.key === 'ArrowLeft') go(active - 1);
   };
 
-  /* Background drift (scroll) + desktop mouse tilt. Listeners and video playback run only while the hero stage is visible. */
-  useEffect(() => {
-    const el = ref.current;
-    const stage = stageRef.current;
-    if (!el || !stage) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-
-    let raf = 0;
-    let live = false;
-    let mx = 0;
-    let my = 0;
-
-    const flush = () => {
-      raf = 0;
-      const r = stage.getBoundingClientRect();
-      el.style.setProperty('--sy', clamp(-r.top / Math.max(1, r.height), 0, 1).toFixed(3));
-      if (fine) {
-        el.style.setProperty('--mx', mx.toFixed(3));
-        el.style.setProperty('--my', my.toFixed(3));
-      }
-    };
-    const queue = () => {
-      if (!raf) raf = requestAnimationFrame(flush);
-    };
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      const r = stage.getBoundingClientRect();
-      mx = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 2;
-      my = ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 2;
-      queue();
-    };
-    const onLeave = () => {
-      mx = 0;
-      my = 0;
-      queue();
-    };
-    const attach = () => {
-      live = true;
-      window.addEventListener('scroll', queue, { passive: true });
-      window.addEventListener('resize', queue);
-      if (fine) {
-        stage.addEventListener('pointermove', onMove, { passive: true });
-        stage.addEventListener('pointerleave', onLeave);
-      }
-      queue();
-    };
-    const detach = () => {
-      live = false;
-      window.removeEventListener('scroll', queue);
-      window.removeEventListener('resize', queue);
-      stage.removeEventListener('pointermove', onMove);
-      stage.removeEventListener('pointerleave', onLeave);
-    };
-
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-        el.dataset.paused = String(!entry.isIntersecting);
-        const video = videoRef.current;
-        if (video) {
-          if (entry.isIntersecting) {
-            video.muted = true;
-            video.play().catch(() => {
-              /* blocked: the photo underneath stays visible */
-            });
-          } else {
-            video.pause();
-          }
-        }
-        if (entry.isIntersecting && !live) attach();
-        else if (!entry.isIntersecting && live) detach();
-      },
-      { rootMargin: '10% 0px' }
-    );
-    io.observe(stage);
-
-    return () => {
-      io.disconnect();
-      if (raf) cancelAnimationFrame(raf);
-      detach();
-    };
-  }, []);
+  const state = (i: number) => (i === active ? 'on' : i === prev ? 'prev' : 'off');
+  const names = useMemo(() => SCENES.map((s) => s.d.name.join(' ')), []);
+  const pad = (v: number) => String(v).padStart(2, '0');
 
   return (
     <section
-      ref={ref}
-      aria-label={SHOP.name}
-      className="hz relative isolate flex flex-col overflow-hidden lg:min-h-[100svh]"
-      style={{ background: 'var(--blush)' }}
+      ref={rootRef}
+      aria-roledescription="carousel"
+      aria-label={`${SHOP.name} signature cakes`}
+      className="hz"
+      style={css({ ...TONE[SCENES[active].tone] })}
+      onKeyDown={onKeyDown}
+      onMouseEnter={() => setPause('hover', true)}
+      onMouseLeave={() => setPause('hover', false)}
+      onFocusCapture={(e) => {
+        if ((e.target as HTMLElement).matches(':focus-visible')) setPause('focus', true);
+      }}
+      onBlurCapture={() => setPause('focus', false)}
     >
-      <style>{STYLES}</style>
+      <style dangerouslySetInnerHTML={{ __html: STYLES }} />
 
-      {/* ============================ Stage ============================ */}
-      <div
-        ref={stageRef}
-        className="relative min-h-[clamp(540px,76svh,680px)] lg:flex lg:min-h-0 lg:flex-1 lg:items-center"
-      >
-        <div className="hz-rays" />
+      <h1 className="sr-only">
+        {SHOP.name}: {SHOP.tagline}
+      </h1>
+      <p className="sr-only" aria-live="off">
+        {`${active + 1} of ${n}: ${SCENES[active].m.name.join(' ')}`}
+      </p>
 
-        {/* ------------------------------ Media ------------------------------ */}
-        <div className="hz-media">
-          <div className="hz-media-in">
-            <div className="absolute inset-0" style={{ transform: 'translate3d(0, calc(var(--sy, 0) * 40px), 0)' }}>
+      <div className="hz-wrap">
+        <div className="hz-stage" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { touch.current = null; endTouch(); }}>
+          {SCENES.map((s, i) => {
+            const load = i === 0 || loadRest || i === active;
+            return (
               <div
-                className="absolute inset-0"
-                style={{
-                  transform: 'translate3d(calc(var(--mx, 0) * -12px), calc(var(--my, 0) * -8px), 0) scale(1.04)',
-                  transition: 'transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1)',
+                key={s.id}
+                ref={(el) => {
+                  sceneRefs.current[i] = el;
                 }}
+                className="hz-scene"
+                data-state={state(i)}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${i + 1} of ${n}`}
               >
-                <div className="hz-kb absolute inset-0">
-                  <picture>
-                    <source media="(min-width: 1024px)" srcSet={HERO_IMAGE} />
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={HERO_IMAGE_MOBILE || HERO_IMAGE}
-                      alt={HERO_ALT}
-                      decoding="async"
-                      className="absolute inset-0 h-full w-full object-cover"
-                      style={{ objectPosition: 'var(--hz-focus)' }}
-                    />
-                  </picture>
-                  {HERO_VIDEO && (
-                    <video
-                      ref={videoRef}
-                      src={HERO_VIDEO}
-                      muted
-                      loop
-                      playsInline
-                      preload="metadata"
-                      aria-hidden="true"
-                      tabIndex={-1}
-                      disablePictureInPicture
-                      onPlaying={(e) => {
-                        e.currentTarget.style.opacity = '1';
-                      }}
-                      className="hz-vid absolute inset-0 h-full w-full object-cover"
-                      style={{ objectPosition: 'var(--hz-focus)' }}
-                    />
-                  )}
+                <Copy v={s.d} cls="hz-d" onDiscover={discover} />
+                <Copy v={s.m} cls="hz-m" onDiscover={discover} />
+
+                <div className="hz-figwrap">
+                  <div className="hz-fig">
+                    {load && (
+                      <div className="hz-par">
+                        <picture className="hz-plate">
+                          <source media="(min-width: 768px)" srcSet={s.d.image} />
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={s.m.image}
+                            alt={`${s.m.name.join(' ')} cake`}
+                            width={1014}
+                            height={1468}
+                            decoding="async"
+                            loading={i === 0 ? 'eager' : 'lazy'}
+                            {...({ fetchpriority: i === 0 ? 'high' : 'low' } as object)}
+                            draggable={false}
+                          />
+                        </picture>
+                      </div>
+                    )}
+                  </div>
+                  <Card v={s.d} cls="hz-d" price={prices[i].d} />
+                  <Card v={s.m} cls="hz-m" price={prices[i].m} />
                 </div>
               </div>
-            </div>
-          </div>
-
-          {/* falling rose petals (transform and opacity only; 3 on phones, 6 on desktop) */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            {PETALS.map((p, i) => (
-              <span
-                key={i}
-                className={`hz-petal ${i >= 3 ? 'hidden md:block' : ''}`}
-                style={css({
-                  left: `${p.l}%`,
-                  top: `${p.t}%`,
-                  width: p.s,
-                  height: p.s * 1.35,
-                  '--dx': `${p.dx}px`,
-                  '--dy': `${p.dy}svh`,
-                  '--rot': `${p.rot}deg`,
-                  '--sd': `${p.sd}s`,
-                  '--u': `${p.u}s`,
-                })}
-              />
-            ))}
-          </div>
+            );
+          })}
         </div>
 
-        {/* phones: soft blush wash on the left so the text stays readable over any photo */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[1] lg:hidden"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(248,233,220,.9) 0%, rgba(248,233,220,.55) 30%, rgba(248,233,220,0) 52%)',
-          }}
-        />
-        {/* keeps the header readable over any photo */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-32"
-          style={{ background: 'linear-gradient(to bottom, rgba(248,233,220,.88), rgba(248,233,220,0))' }}
-        />
-
-        {/* ------------------------------ Content ------------------------------ */}
-        <div className="relative z-10 mx-auto w-full max-w-content px-6 pb-16 pt-[calc(var(--header-height)+1.5rem)] md:px-8 lg:pb-20 lg:pt-[calc(var(--header-height)+1rem)]">
-          <div className="lg:max-w-[46rem]">
-            <div className="hz-f mb-4 flex items-center gap-3 lg:mb-7" style={css({ '--d': '0s' })}>
-              <span className="hz-rule block h-px w-7 lg:w-12" style={{ background: 'var(--brass)' }} />
-              <span
-                className="text-[10px] font-medium uppercase tracking-[0.28em] lg:text-[11px] lg:tracking-[0.34em]"
-                style={{ color: 'var(--wine)' }}
-              >
-                {EYEBROW}
-              </span>
-              <span className="hz-rule hidden h-px w-12 lg:block" style={{ background: 'var(--brass)' }} />
-            </div>
-
-            <h1 aria-label={HEAD.join(' ')} className="hz-h1 font-display font-normal">
-              {HEAD.map((w, i) => (
-                <Fragment key={w}>
-                  {i === BREAK_BEFORE && <br />}
-                  <span aria-hidden="true" className="hz-w">
-                    <span style={css({ '--i': i })}>{i === EM_INDEX ? <em className="hz-em">{w}</em> : w}</span>
-                  </span>
-                </Fragment>
-              ))}
-            </h1>
-
-            <p className="hz-sub hz-f mt-4 lg:mt-7" style={css({ '--d': '0.45s' })}>
-              <span className="block lg:inline">{SUBLINE[0]}</span>{' '}
-              <span className="block lg:inline">{SUBLINE[1]}</span>
-            </p>
-
-            <div
-              className="hz-f mt-5 flex flex-col items-start gap-1 lg:mt-8 lg:flex-row lg:items-center lg:gap-7"
-              style={css({ '--d': '0.6s' })}
-            >
-              <a href="#shop" className="hz-btn">
-                Discover our collection
-                <Arrow />
-              </a>
-              <a href="#story" className="hz-link">
-                Our story
-              </a>
-            </div>
-
-            <p
-              className="hz-f mt-5 hidden max-w-[26rem] text-[11px] uppercase leading-[1.8] tracking-[0.2em] lg:block lg:max-w-none"
-              style={css({ '--d': '0.75s', color: 'var(--ink)', opacity: 0.7 })}
-            >
-              {DELIVERY}
-            </p>
-
-            {/* the animation owns the outer element's transform, so the tilt lives on the inner one */}
-            <div aria-hidden="true" className="hz-f mt-3 select-none lg:mt-6" style={css({ '--d': '0.9s' })}>
-              <span
-                className="inline-block -rotate-3 text-[2rem] leading-none lg:text-[2.6rem]"
-                style={{
-                  fontFamily: 'var(--font-script), "Snell Roundhand", "Segoe Script", cursive',
-                  color: 'var(--brass)',
-                }}
-              >
-                {SHOP.name}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Badge: small on phones (top right over the photo), large on desktop. Outer positions, inner animates. */}
-        <div className="pointer-events-none absolute right-3 top-[calc(var(--header-height)+0.75rem)] z-10 lg:right-[3vw] lg:top-[calc(var(--header-height)+4svh)]">
-          <div className="hz-f" style={css({ '--d': '1s' })}>
-            <Badge className="h-[88px] w-[88px] lg:h-[132px] lg:w-[132px] xl:h-[148px] xl:w-[148px]" />
-          </div>
-        </div>
-
-        {/* Scroll hint: desktop only */}
-        <div className="absolute right-5 top-[56%] z-10 hidden -translate-y-1/2 lg:block">
-          <a
-            href="#signature"
-            aria-label="Scroll to the signature collection"
-            className="hz-f flex flex-col items-center gap-3"
-            style={css({ '--d': '1.1s', color: 'var(--wine)' })}
-          >
-            <span className="text-[10px] uppercase tracking-[0.34em]" style={{ writingMode: 'vertical-rl' }}>
-              Scroll down
-            </span>
-            <span className="block h-10 w-px" style={{ background: 'var(--wine)' }} />
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border" style={{ borderColor: 'var(--wine)' }}>
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+        {/* Slide rail: number, name and an autoplay progress line (no dots) */}
+        <div className="hz-rail" role="group" aria-label="Choose a cake" style={css({ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` })}>
+          {SCENES.map((s, i) => (
+            <button key={s.id} type="button" className="hz-tab" aria-label={`Show ${names[i]}`} aria-current={i === active} onClick={() => go(i)}>
+              <i
+                className="hz-fill"
                 aria-hidden="true"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </span>
-          </a>
-        </div>
-      </div>
-
-      {/* ====================== Signature collection ====================== */}
-      <div id="signature" className="relative z-10" style={{ background: 'var(--bg)' }}>
-        {/* curved top edge that overlaps the bottom of the photo */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 1440 64"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-x-0 -top-[39px] h-10 w-full lg:-top-[63px] lg:h-16"
-          style={{ fill: 'var(--bg)' }}
-        >
-          <path d="M0 64 L0 38 C 160 10, 330 4, 520 22 C 760 46, 980 6, 1200 14 C 1320 18, 1400 34, 1440 44 L1440 64 Z" />
-        </svg>
-
-        <div className="mx-auto max-w-content px-6 pb-12 pt-2 md:px-8">
-          <div className="lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-end lg:gap-6">
-            <span className="hidden lg:block" />
-            <div className="text-center" style={{ color: 'var(--wine)' }}>
-              <Ornament className="mx-auto mb-2 h-3 w-3 lg:hidden" />
-              <div className="flex items-center justify-center gap-3">
-                <span className="block h-px w-8 lg:w-14" style={{ background: 'var(--brass)' }} />
-                <span className="text-[10px] font-medium uppercase tracking-[0.3em] lg:tracking-[0.34em]">
-                  Our signature collection
-                </span>
-                <span className="block h-px w-8 lg:w-14" style={{ background: 'var(--brass)' }} />
-              </div>
-              <h2 className="mt-3 font-display text-[1.9rem] font-normal leading-tight md:text-[2.4rem]">
-                A Symphony of <em className="h2-italic">Flavours</em>
-              </h2>
-            </div>
-            <div className="hidden justify-end lg:flex">
-              <button
-                type="button"
-                onClick={() => goShop('All')}
-                className="group inline-flex min-h-[44px] items-center gap-3 font-display text-[16px] underline decoration-1 underline-offset-[6px]"
-                style={{ color: 'var(--wine)' }}
-              >
-                View all cakes
-                <span
-                  className="flex h-9 w-9 items-center justify-center rounded-full border"
-                  style={{ borderColor: 'var(--wine)' }}
-                >
-                  <Arrow size={14} />
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Full-bleed on phones so cards can peek in from both sides */}
-          <div className="relative -mx-6 mt-5 md:-mx-8 lg:mx-0 lg:mt-8">
-            <div
-              ref={railRef}
-              className={`hz-rail no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-6 pt-5 lg:grid ${GRID_COLS} lg:snap-none lg:gap-5 lg:overflow-visible lg:pb-0 lg:pt-0`}
-            >
-              {CATEGORIES.map((cat) => {
-                const price: number | undefined = fromPrice[cat.slug];
-                const featured = FEATURED?.slug === cat.slug;
-                return (
-                  <div
-                    key={cat.id}
-                    className="hz-slide relative w-[var(--cw)] shrink-0 snap-center snap-always lg:w-auto"
-                    style={css({ '--k': 1 })}
-                  >
-                    {featured && FEATURED && (
-                      <span
-                        className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-3.5 py-1 text-[11px] font-medium tracking-[0.04em] text-white lg:hidden"
-                        style={{ background: 'var(--brass)' }}
-                      >
-                        {FEATURED.label}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => goShop(CATEGORY_FILTER[cat.slug] ?? 'All')}
-                      aria-label={`Shop ${cat.name}`}
-                      className="hz-card group flex h-full w-full flex-col items-stretch overflow-hidden rounded-[26px] border border-[rgba(168,121,58,0.28)] bg-[var(--surface-2)] text-center lg:flex-row lg:items-center lg:gap-4 lg:border-transparent lg:bg-transparent lg:p-2 lg:text-left"
-                      style={{ color: 'var(--wine)' }}
-                    >
-                      <span className="relative block aspect-[1/0.92] w-full overflow-hidden lg:aspect-square lg:h-28 lg:w-28 lg:shrink-0 lg:rounded-[18px] lg:shadow-[0_14px_28px_-16px_rgba(91,15,34,0.5)]">
-                        <Image
-                          src={cat.image}
-                          alt=""
-                          fill
-                          sizes="(min-width: 1024px) 112px, 190px"
-                          className="hz-card-img object-cover"
-                        />
-                      </span>
-
-                      <span className="flex min-w-0 flex-1 flex-col items-center gap-1.5 px-2 pb-4 pt-3 lg:items-start lg:gap-3 lg:p-0">
-                        <span className="min-h-[2.4em] font-display text-[17px] leading-[1.2] md:text-[19px] lg:min-h-0 lg:text-[21px] lg:leading-[1.15]">
-                          {cat.name}
-                        </span>
-                        {price !== undefined && (
-                          <span className="font-display text-[15px] tabular-nums lg:hidden">From {formatINR(price)}</span>
-                        )}
-                        <span className="mt-auto flex items-center gap-2.5 pt-1 lg:mt-0 lg:pt-0">
-                          <span
-                            className="hz-arrow flex h-9 w-9 items-center justify-center rounded-full border"
-                            style={{ borderColor: 'var(--wine)' }}
-                          >
-                            <Arrow size={14} />
-                          </span>
-                          <span
-                            className="hidden text-[10px] font-medium uppercase tracking-[0.24em] lg:block"
-                            style={{ color: 'var(--ink)', opacity: 0.75 }}
-                          >
-                            Shop now
-                          </span>
-                        </span>
-                      </span>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              aria-label="Previous collection"
-              disabled={edge.start}
-              onClick={() => stepRail(-1)}
-              className="hz-nav absolute left-2 top-[calc(46%-20px)] z-20 flex h-10 w-10 items-center justify-center rounded-full lg:hidden"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M19 12H5" />
-                <path d="m12 19-7-7 7-7" />
-              </svg>
+                onAnimationEnd={() => {
+                  if (i === active) go(active + 1);
+                }}
+              />
+              <b aria-hidden="true">{pad(i + 1)}</b>
+              <span>{names[i]}</span>
             </button>
-            <button
-              type="button"
-              aria-label="Next collection"
-              disabled={edge.end}
-              onClick={() => stepRail(1)}
-              className="hz-nav absolute right-2 top-[calc(46%-20px)] z-20 flex h-10 w-10 items-center justify-center rounded-full lg:hidden"
-            >
-              <Arrow size={16} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ====================== Burgundy band (phones and tablets) ====================== */}
-      <div className="relative z-10 lg:hidden">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 1440 64"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-x-0 -top-[39px] h-10 w-full"
-          style={{ fill: '#5b0f22' }}
-        >
-          <path d="M0 64 L0 30 C 200 6, 360 2, 560 20 C 760 38, 960 50, 1180 26 C 1300 12, 1390 18, 1440 30 L1440 64 Z" />
-        </svg>
-
-        <div
-          className="relative overflow-hidden px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4 md:px-8"
-          style={{ background: 'linear-gradient(180deg, #5b0f22 0%, #4a0c1c 55%, #3d0a17 100%)' }}
-        >
-          {/* satin sheen */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(70% 90% at 88% 0%, rgba(196,72,92,.38), transparent 60%), radial-gradient(60% 70% at 0% 100%, rgba(0,0,0,.35), transparent 65%)',
-            }}
-          />
-          {VELVET_IMAGE && (
-            <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 h-full w-1/2 max-w-[260px]">
-              <Image src={VELVET_IMAGE} alt="" fill sizes="260px" className="object-contain object-right-bottom" />
-            </div>
-          )}
-
-          <div className="relative mx-auto max-w-content">
-            <div className="flex items-center gap-3" style={{ color: '#d9b27a' }}>
-              <Ornament className="h-3 w-3" />
-              <span className="block h-px w-24" style={{ background: 'rgba(217,178,122,.7)' }} />
-            </div>
-            <h2
-              className="mt-4 font-display text-[1.95rem] font-normal leading-[1.14] md:text-[2.4rem]"
-              style={{ color: '#fbf1e6' }}
-            >
-              More than cakes,
-              <br />
-              it&apos;s <em className="hz-em-l">a feeling.</em>
-            </h2>
-            <button
-              type="button"
-              onClick={() => goShop('All')}
-              className="mt-6 inline-flex h-[52px] items-center gap-3 rounded-full border px-6 font-display text-[16px] transition active:scale-[0.97]"
-              style={{ borderColor: 'rgba(251,241,230,.7)', color: '#fbf1e6' }}
-            >
-              Explore all cakes <Arrow size={15} />
-            </button>
-          </div>
+          ))}
         </div>
       </div>
     </section>

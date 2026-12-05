@@ -3,11 +3,18 @@ import type { Metadata } from 'next';
 import { getSupabaseServer, type OrderRow } from '@/lib/supabase';
 import { OrderDetail } from '@/components/order/OrderDetail';
 import { SHOP } from '@/lib/config';
+import { cookies } from 'next/headers';
+import { orderAccessCookieName, verifyOrderAccessToken } from '@/lib/order-access';
+import { hydrateReferencePhotoLinks } from '@/lib/reference-photo';
 
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
+
+  const cookieStore = await cookies();
+  const accessToken = cookieStore.get(orderAccessCookieName(id))?.value;
+  if (!verifyOrderAccessToken(id, accessToken)) notFound();
   return {
     title: `Order ${id.slice(0, 12)} — ${SHOP.name}`,
     robots: { index: false, follow: false },
@@ -29,7 +36,8 @@ export default async function OrderPage({ params }: Props) {
     if (error || !data) {
       notFound();
     }
-    order = data as OrderRow;
+    const [hydrated] = await hydrateReferencePhotoLinks([data as OrderRow], supabase);
+    order = hydrated;
   } catch {
     notFound();
   }

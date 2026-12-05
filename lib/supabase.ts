@@ -7,7 +7,13 @@ export function getSupabaseServer(): SupabaseClient {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
-    throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in environment variables');
+    throw new Error('Supabase server configuration is missing required environment variables.');
+  }
+  try {
+    const parsed = new URL(url);
+    if (!['https:', 'http:'].includes(parsed.protocol) || !parsed.hostname) throw new Error();
+  } catch {
+    throw new Error('Supabase server configuration is invalid.');
   }
   client = createClient(url, key, {
     auth: { persistSession: false },
@@ -34,6 +40,18 @@ export type Product = {
   variants: { label: string; price: number }[];
   flavours: string[] | null;
   sort_order: number;
+  is_active: boolean;
+  stock_quantity: number | null;
+};
+
+export type Category = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  image_url: string | null;
+  is_active: boolean;
+  sort_order: number;
 };
 
 export type OrderStatus = 'received' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled';
@@ -49,6 +67,8 @@ export type OrderRow = {
   delivery_date: string;
   time_slot: string;
   payment_method: string;
+  payment_status: 'pending' | 'paid' | 'refunded';
+  cod_collected_at: string | null;
   items: CartLineDB[];
   subtotal: number;
   delivery_fee: number;
@@ -57,6 +77,7 @@ export type OrderRow = {
   status: OrderStatus;
   created_at: string;
   updated_at: string;
+  status_history?: { old_status: OrderStatus | null; new_status: OrderStatus; actor_label: string; note: string | null; created_at: string }[];
 };
 
 export type CartLineDB = {

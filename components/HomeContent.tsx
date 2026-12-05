@@ -8,7 +8,7 @@ import { WhyUs } from '@/components/sections/WhyUs';
 import { Reviews } from '@/components/sections/Reviews';
 import { Contact } from '@/components/sections/Contact';
 import { Marquee } from '@/components/sections/Marquee';
-import type { Product } from '@/lib/supabase';
+import type { Category, Product } from '@/lib/supabase';
 
 const ScrollHero = dynamic(
   () => import('@/components/hero/ScrollHero').then((m) => m.ScrollHero),
@@ -22,23 +22,12 @@ const ScrollHero = dynamic(
   }
 );
 
-const CollectionCarousel = dynamic(
-  () => import('@/components/sections/CollectionCarousel').then((m) => m.CollectionCarousel),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="h-[50vh] w-full" style={{ background: 'var(--bg)' }} />
-    ),
-  }
-);
-
-export function HomeContent({ products }: { products: Product[] }) {
+export function HomeContent({ products, categories }: { products: Product[]; categories: Category[] }) {
   return (
     <>
-      <ScrollHero />
+      <ScrollHero products={products} />
       <Marquee />
-      <CollectionCarousel />
-      <Shop products={products} />
+      <Shop products={products} categories={categories} />
       <GiftBoxes />
       <Story />
       <WhyUs />

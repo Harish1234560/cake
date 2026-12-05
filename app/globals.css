@@ -9,7 +9,7 @@
 }
 
 @layer base {
-    :root {
+  :root {
     color-scheme: light;
 
     --bg: #fbf4ec;
@@ -17,7 +17,7 @@
     --surface-1: #f6e8dc;
     --surface-2: #fbefe4;
     --surface-3: #efd9c8;
-    --surface-glass: rgba(251, 244, 236, 0.92);
+    --surface-glass: rgba(251, 244, 236, 0.94);
 
     --fg: #3b1119;
     --fg-muted: rgba(59, 17, 25, 0.74);
@@ -31,23 +31,35 @@
 
     --border: rgba(59, 17, 25, 0.14);
     --border-strong: rgba(110, 20, 40, 0.35);
-    --glow: 0 0 40px rgba(110, 20, 40, 0.16);
+    --glow: 0 6px 24px -10px rgba(110, 20, 40, 0.28);
 
     /* fills (progress bars etc.) */
     --gold-gradient: linear-gradient(135deg, #a97c3d 0%, #e4c98f 42%, #b98a46 68%, #efd9a8 100%);
     /* gradient for TEXT on light backgrounds (italic words, prices) */
     --gold-text-gradient: linear-gradient(135deg, #8a5a22 0%, #b98a46 50%, #8a5a22 100%);
 
+    /* shape + motion tokens */
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 16px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
     --header-height: 64px;
   }
 
+  @media (min-width: 768px) {
+    :root { --header-height: 76px; }
+  }
+
+  /* Wrap any section in <div className="theme-dark"> to flip it to deep burgundy + gold.
+     Every component that uses the tokens above re-themes itself. */
   .theme-dark {
     color-scheme: dark;
     --bg: #3d0a17;
     --surface-1: #4a1121;
     --surface-2: #561729;
     --surface-3: #651f33;
-    --surface-glass: rgba(61, 10, 23, 0.92);
+    --surface-glass: rgba(61, 10, 23, 0.94);
     --fg: #fbf1e6;
     --fg-muted: rgba(251, 241, 230, 0.76);
     --fg-faint: rgba(251, 241, 230, 0.6);
@@ -56,35 +68,8 @@
     --accent-deep: #d9b27a;
     --border: rgba(251, 241, 230, 0.18);
     --border-strong: rgba(217, 178, 122, 0.5);
-    --glow: 0 0 40px rgba(217, 178, 122, 0.18);
+    --glow: 0 6px 24px -10px rgba(217, 178, 122, 0.3);
     --gold-text-gradient: linear-gradient(135deg, #d9b27a 0%, #f3dfb2 50%, #d9b27a 100%);
-    background-color: var(--bg);
-    color: var(--fg);
-  }
-
-  @media (min-width: 768px) {
-    :root { --header-height: 76px; }
-  }
-
-  /* Wrap any section in <div className="theme-dark"> to flip it to deep green + brass.
-     Every component that uses the tokens above re-themes itself. */
-  .theme-dark {
-    color-scheme: dark;
-    --bg: #14211a;
-    --surface-1: #1b2d22;
-    --surface-2: #22372a;
-    --surface-3: #2a4233;
-    --surface-glass: rgba(20, 33, 26, 0.9);
-    --fg: #f6f0e5;
-    --fg-muted: rgba(246, 240, 229, 0.74);
-    --fg-faint: rgba(246, 240, 229, 0.58);
-    --accent: #d4a867;
-    --accent-bright: #e8cb94;
-    --accent-deep: #d4a867;
-    --border: rgba(246, 240, 229, 0.16);
-    --border-strong: rgba(212, 168, 103, 0.5);
-    --glow: 0 0 40px rgba(212, 168, 103, 0.18);
-    --gold-text-gradient: linear-gradient(135deg, #d4a867 0%, #f3dfb2 50%, #d4a867 100%);
     background-color: var(--bg);
     color: var(--fg);
   }
@@ -140,18 +125,18 @@
 @layer components {
   /* ------------------------------ Typography ------------------------------ */
   .caption {
-    @apply text-[11px] uppercase font-sans font-medium;
-    letter-spacing: 0.32em;
+    @apply text-[10.5px] uppercase font-sans font-medium;
+    letter-spacing: 0.24em;
     color: var(--accent-deep);
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
   }
   .caption::before {
     content: '';
     display: inline-block;
-    width: 28px;
-    height: 2px;
+    width: 22px;
+    height: 1px;
     background: var(--accent);
     flex-shrink: 0;
   }
@@ -175,19 +160,19 @@
 
   .section-heading {
     font-family: var(--font-display);
-    font-size: clamp(2.4rem, 7vw, 5rem);
+    font-size: clamp(1.75rem, 5vw, 3.1rem);
     font-weight: 400;
-    line-height: 1.02;
+    line-height: 1.08;
     letter-spacing: -0.01em;
     text-align: center;
     text-wrap: balance;
   }
 
   .accent-line {
-    width: 48px;
+    width: 40px;
     height: 1px;
     background: linear-gradient(90deg, transparent, var(--accent), transparent);
-    margin: 0 auto 24px;
+    margin: 0 auto 20px;
   }
 
   .gold-text {
@@ -203,39 +188,31 @@
     -webkit-text-fill-color: transparent;
     color: transparent;
   }
-  /* Primary buttons are burgundy with ivory text (the gold fill is now only for progress bars) */
-  .pill-btn-primary {
-    background: var(--accent-deep);
-    color: #fbf1e6;
-    border-color: transparent;
-    box-shadow: 0 12px 26px -14px rgba(91, 15, 34, 0.7);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .pill-btn-primary:hover {
-      color: #fbf1e6;
-      background: #6e1428;
-    }
-  }
+
   /* ------------------------------ Buttons ------------------------------ */
+  /* Compact by default; 44px touch targets only on coarse pointers (phones, tablets). */
   .pill-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    border-radius: 9999px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--border-strong);
-    padding: 12px 24px;
-    font-size: 11px;
+    padding: 0 20px;
+    font-size: 11.5px;
     text-transform: uppercase;
-    letter-spacing: 0.2em;
+    letter-spacing: 0.14em;
     font-weight: 500;
-    min-height: 44px;
+    min-height: 40px;
     position: relative;
     isolation: isolate; /* keeps the fill (z-index:-1) inside the button, not behind the page */
     overflow: hidden;
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s, border-color 0.3s;
+    transition: transform 0.3s var(--ease), color 0.3s, border-color 0.3s, box-shadow 0.3s;
     background: transparent;
     color: var(--fg);
+  }
+  @media (pointer: coarse) {
+    .pill-btn { min-height: 44px; }
   }
   .pill-btn::after {
     content: '';
@@ -244,19 +221,18 @@
     background: var(--gold-gradient);
     transform: scaleY(0);
     transform-origin: bottom;
-    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.4s var(--ease);
     z-index: -1;
   }
-  .pill-btn:active { transform: scale(0.97); }
+  .pill-btn:active { transform: scale(0.98); }
 
+  /* Primary: burgundy with ivory text. Gold with dark text on theme-dark sections. */
   .pill-btn-primary {
-    background: var(--gold-gradient);
-    background-size: 200% 100%;
-    background-position: 0% 0%;
+    background: linear-gradient(180deg, #7d1632 0%, #560d22 100%);
     border: 1px solid transparent;
-    color: var(--bg-deep); /* the gold fill is light, so the text is dark */
-    box-shadow: 0 4px 20px rgba(138, 98, 48, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-    transition: background-position 0.6s, transform 0.3s, box-shadow 0.3s;
+    color: #fbf1e6;
+    box-shadow: 0 8px 18px -10px rgba(91, 15, 34, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    transition: transform 0.3s var(--ease), box-shadow 0.3s, filter 0.3s;
   }
   .pill-btn-primary::after { display: none; }
   .pill-btn-primary::before {
@@ -264,48 +240,60 @@
     position: absolute;
     top: 0; left: 0;
     width: 60%; height: 100%;
-    background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.3) 50%, transparent 60%);
+    background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.18) 50%, transparent 60%);
     transform: translateX(-150%);
-    transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.8s var(--ease);
     z-index: 1;
+    pointer-events: none;
   }
   .pill-btn-primary > * { position: relative; z-index: 2; }
-  .pill-btn-primary:active { transform: scale(0.97); }
+  .pill-btn-primary:active { transform: scale(0.98); }
+
+  .theme-dark .pill-btn-primary {
+    background: var(--gold-gradient);
+    color: var(--bg-deep);
+    box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  }
 
   .icon-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 9999px;
+    border-radius: var(--radius-md);
     border: 1px solid var(--border);
     background: var(--surface-glass); /* token-based, so it works on dark sections too; no backdrop blur */
     color: var(--fg);
-    min-width: 44px;
-    min-height: 44px;
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s, box-shadow 0.3s;
+    min-width: 40px;
+    min-height: 40px;
+    transition: transform 0.3s var(--ease), border-color 0.3s, box-shadow 0.3s;
   }
-  .icon-btn:active { transform: scale(0.94); }
+  @media (pointer: coarse) {
+    .icon-btn { min-width: 44px; min-height: 44px; }
+  }
+  .icon-btn:active { transform: scale(0.95); }
 
   /* Hover only where hover really exists. On phones a tap no longer leaves buttons stuck in "hover". */
   @media (hover: hover) and (pointer: fine) {
     .pill-btn:hover {
       color: var(--bg-deep);
       border-color: var(--accent);
-      transform: translateY(-2px);
+      transform: translateY(-1px);
     }
     .pill-btn:hover::after { transform: scaleY(1); }
 
     .pill-btn-primary:hover {
-      background-position: 100% 0%;
-      transform: translateY(-2px);
-      box-shadow: 0 8px 40px rgba(138, 98, 48, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      color: #fbf1e6;
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+      box-shadow: 0 12px 24px -10px rgba(91, 15, 34, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.16);
     }
     .pill-btn-primary:hover::before { transform: translateX(150%); }
+    .theme-dark .pill-btn-primary:hover { color: var(--bg-deep); }
 
     .icon-btn:hover {
       border-color: var(--accent);
       box-shadow: var(--glow);
-      transform: scale(1.08);
+      transform: translateY(-1px);
     }
 
     .nav-link:hover { color: var(--accent-deep); }
@@ -314,7 +302,7 @@
 
   /* ------------------------------ Cards ------------------------------ */
   .image-card {
-    border-radius: 28px;
+    border-radius: var(--radius-lg);
     border: 1px solid var(--border);
     overflow: hidden;
     position: relative;
@@ -325,18 +313,18 @@
     width: 100%;
     background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 14px 16px;
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
     font-size: 16px; /* below 16px, iOS Safari zooms the page when the field is focused */
     line-height: 1.4;
     color: var(--fg);
-    min-height: 48px;
+    min-height: 44px;
     -webkit-appearance: none;
     appearance: none;
     transition: border-color 0.3s, box-shadow 0.3s, background-color 0.3s;
   }
   @media (min-width: 768px) {
-    .input-field { font-size: 15px; }
+    .input-field { font-size: 14.5px; min-height: 42px; }
   }
   .input-field::placeholder { color: var(--fg-faint); }
   .input-field:focus {
@@ -353,22 +341,22 @@
     transition: background-color 9999s ease-out 0s;
   }
   select.input-field {
-    padding-right: 44px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2317251c' stroke-opacity='.6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%233b1119' stroke-opacity='.6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 16px center;
+    background-position: right 14px center;
     background-size: 14px;
   }
   .theme-dark select.input-field {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23f6f0e5' stroke-opacity='.7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-  textarea.input-field { min-height: 7rem; line-height: 1.6; }
+  textarea.input-field { min-height: 6.5rem; line-height: 1.6; }
 
   /* ------------------------------ Misc ------------------------------ */
   .glass {
     background: var(--surface-glass);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
 
   .glow-shadow { box-shadow: var(--glow); }
@@ -378,14 +366,13 @@
     background: linear-gradient(90deg, transparent, var(--accent), transparent);
   }
 
+  /* Was two radial glows. Now a flat linear wash, so there are no circular blobs. */
   .layered-bg { position: relative; }
   .layered-bg::before {
     content: '';
     position: absolute;
     inset: 0;
-    background:
-      radial-gradient(60% 50% at 20% 0%, rgba(138, 98, 48, 0.10), transparent),
-      radial-gradient(50% 40% at 90% 100%, rgba(201, 160, 93, 0.10), transparent);
+    background: linear-gradient(180deg, rgba(138, 98, 48, 0.06), transparent 40%);
     pointer-events: none;
     z-index: 0;
   }
@@ -393,9 +380,9 @@
 
   .nav-link {
     position: relative;
-    font-size: 11px;
+    font-size: 11.5px;
     text-transform: uppercase;
-    letter-spacing: 0.32em;
+    letter-spacing: 0.18em;
     color: var(--fg-muted);
     transition: color 0.3s;
   }
@@ -407,7 +394,7 @@
     background: var(--accent);
     transform: scaleX(0);
     transform-origin: left;
-    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.4s var(--ease);
   }
 }
 
@@ -424,14 +411,63 @@
   }
   .snap-center { scroll-snap-align: center; }
 
-  .bg-grain {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
-  }
+  /* The noise texture is removed (it read as a dotted pattern). The class stays so markup does not break. */
+  .bg-grain { background-image: none; }
 
   .perspective-1000 { perspective: 1000px; }
   .perspective-1200 { perspective: 1200px; }
   .preserve-3d { transform-style: preserve-3d; }
   .backface-hidden { backface-visibility: hidden; }
+}
+
+/* ===================== Scroll-driven reveals =====================
+   Pure CSS, no JS. Only active where animation-timeline is supported and the user
+   has not asked for reduced motion; everywhere else the content is simply visible.
+   Usage:
+     <div className="reveal">...</div>
+     <ul className="reveal-stagger"><li/><li/><li/></ul>
+     <div className="reveal-img"><img .../></div>
+   Transform/opacity/clip-path only, so there is no layout shift. */
+@keyframes reveal-up {
+  from { opacity: 0; transform: translate3d(0, 16px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes reveal-img {
+  from { clip-path: inset(0 0 14% 0 round 6px); transform: scale(1.04); }
+  to   { clip-path: inset(0 0 0 0 round 6px); transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 38%;
+    }
+
+    .reveal-stagger > * {
+      --n: 0;
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--n) * 5%) entry calc(34% + var(--n) * 5%);
+    }
+    .reveal-stagger > *:nth-child(2) { --n: 1; }
+    .reveal-stagger > *:nth-child(3) { --n: 2; }
+    .reveal-stagger > *:nth-child(4) { --n: 3; }
+    .reveal-stagger > *:nth-child(5) { --n: 4; }
+    .reveal-stagger > *:nth-child(6) { --n: 5; }
+    .reveal-stagger > *:nth-child(7) { --n: 6; }
+    .reveal-stagger > *:nth-child(8) { --n: 7; }
+
+    .reveal-img {
+      overflow: hidden;
+    }
+    .reveal-img > * {
+      animation: reveal-img linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
 }
 
 /* ===================== Shop v2 (outside @layer so Tailwind never purges it) ===================== */
@@ -450,65 +486,69 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 18px;
-  border-radius: 9999px;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--surface-glass);
   color: var(--fg);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.2s ease, background-color 0.3s, color 0.3s, border-color 0.3s, box-shadow 0.3s;
 }
-.chip svg { width: 17px; height: 17px; flex: none; color: var(--accent-bright); transition: color 0.3s; }
-.chip:active { transform: scale(0.96); }
+@media (pointer: coarse) {
+  .chip { height: 44px; }
+}
+.chip svg { width: 16px; height: 16px; flex: none; color: var(--accent-bright); transition: color 0.3s; }
+.chip:active { transform: scale(0.97); }
 .chip[data-active='true'] {
   background: var(--accent-deep);
   border-color: var(--accent-deep);
   color: #fbf1e6;
-  box-shadow: 0 10px 22px -12px rgba(91, 15, 34, 0.7);
+  box-shadow: 0 8px 18px -10px rgba(91, 15, 34, 0.7);
 }
-.chip[data-active='true'] svg { color: #fbf1e6; }
+.theme-dark .chip[data-active='true'] { color: var(--bg-deep); }
+.chip[data-active='true'] svg { color: currentColor; }
 @media (hover: hover) and (pointer: fine) {
   .chip:not([data-active='true']):hover { border-color: var(--accent); background: var(--surface-2); }
 }
 
 /* ------------------------------ Product cards ------------------------------ */
-@keyframes pcPop { 0% { transform: scale(1); } 40% { transform: scale(1.32); } 100% { transform: scale(1); } }
+@keyframes pcPop { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
 
 .pc {
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.45s ease, border-color 0.45s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.pc:has(.pc-main:active) { transform: scale(0.985); }
+.pc:has(.pc-main:active) { transform: scale(0.99); }
 .pc-img { transition: transform 1s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .pc-quick {
   opacity: 0;
-  transform: translate3d(-50%, 14px, 0);
+  transform: translate3d(-50%, 12px, 0);
   transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
   pointer-events: none;
 }
 .pc-bag {
   background: var(--accent-deep);
   color: #fbf1e6;
-  box-shadow: 0 10px 20px -10px rgba(91, 15, 34, 0.75);
+  box-shadow: 0 8px 16px -8px rgba(91, 15, 34, 0.7);
   transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.3s;
 }
 .pc-fav[data-on='true'] .pc-heart { animation: pcPop 0.45s ease; }
 
 @media (hover: hover) and (pointer: fine) {
   .pc:hover {
-    transform: translate3d(0, -4px, 0);
-    box-shadow: 0 26px 42px -26px rgba(59, 17, 25, 0.4);
+    transform: translate3d(0, -3px, 0);
+    box-shadow: 0 22px 36px -24px rgba(59, 17, 25, 0.38);
     border-color: var(--border-strong);
   }
-  .pc:hover .pc-img { transform: scale(1.06); }
+  .pc:hover .pc-img { transform: scale(1.05); }
   .pc:hover .pc-quick { opacity: 1; transform: translate3d(-50%, 0, 0); }
-  .pc:hover .pc-bag { transform: scale(1.08); background: #6e1428; }
+  .pc:hover .pc-bag { transform: scale(1.06); background: #6e1428; }
   .pc[data-soldout='true']:hover { transform: none; box-shadow: none; border-color: var(--border); }
   .pc[data-soldout='true']:hover .pc-img { transform: none; }
   .pc[data-soldout='true']:hover .pc-quick { opacity: 0; }
@@ -538,3 +578,6 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+html[data-hero-tone="dark"] .hd[data-scrolled="false"] { color: #faf6ee !important; }
+html[data-hero-tone="dark"] .hd[data-scrolled="false"] .hd-link::after { background: #e4c98f; }

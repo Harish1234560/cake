@@ -27,6 +27,7 @@ export const cartLineSchema = z.object({
 });
 
 export const checkoutSchema = z.object({
+  idempotencyKey: z.string().uuid(),
   customerName: z.string().min(2, 'Name is required').max(100),
   phone: phoneSchema,
   address: z.string().min(10, 'Full address is required').max(500),
@@ -35,8 +36,8 @@ export const checkoutSchema = z.object({
   deliveryDate: z.string().min(1, 'Delivery date is required'),
   timeSlot: z.string().min(1, 'Time slot is required'),
   notes: z.string().max(500).optional().or(z.literal('')),
-  paymentMethod: z.enum(['cod', 'upi_on_delivery']),
-  items: z.array(cartLineSchema).min(1, 'Your bag is empty'),
+  paymentMethod: z.literal('cod'),
+  items: z.array(cartLineSchema).min(1, 'Your bag is empty').max(30, 'Too many different items in your bag'),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
@@ -56,7 +57,11 @@ export const adminLoginSchema = z.object({
 
 export const productUpdateSchema = z.object({
   id: z.string().uuid(),
+  category: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
   in_stock: z.boolean().optional(),
+  is_active: z.boolean().optional(),
+  stock_quantity: z.number().int().min(0).nullable().optional(),
+  base_image_url: z.string().url().max(1000).optional(),
   name: z.string().min(1).max(200).optional(),
   description: z.string().max(1000).optional(),
   variants: z
@@ -64,7 +69,19 @@ export const productUpdateSchema = z.object({
     .optional(),
 });
 
+export const productCreateSchema = z.object({
+  slug: z.string().min(2).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  name: z.string().min(1).max(200),
+  category: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  description: z.string().max(1000).default(''),
+  base_image_url: z.string().url().max(1000),
+  variants: z.array(z.object({ label: z.string().min(1).max(50), price: z.number().int().min(0) })).min(1),
+  in_stock: z.boolean().default(true),
+  is_active: z.boolean().default(true),
+});
+
 export const orderStatusSchema = z.object({
   orderId: z.string().uuid(),
   status: z.enum(['received', 'preparing', 'out_for_delivery', 'delivered', 'cancelled']),
+  collectCod: z.boolean().optional().default(false),
 });

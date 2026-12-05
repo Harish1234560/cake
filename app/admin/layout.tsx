@@ -15,6 +15,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <Link href="/admin/products" className="text-xs uppercase tracking-caption text-muted hover:text-accent transition-colors">
                 Products
               </Link>
+              <Link href="/admin/settings" className="text-xs uppercase tracking-caption text-muted hover:text-accent transition-colors">
+                Settings
+              </Link>
             </nav>
           </div>
           <form action="/api/admin/logout" method="POST">

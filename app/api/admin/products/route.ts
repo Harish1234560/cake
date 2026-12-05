@@ -1,39 +1,56 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServer } from '@/lib/supabase';
 import { isAdminRequest } from '@/lib/auth';
-import { productUpdateSchema } from '@/lib/schemas';
+import { productCreateSchema, productUpdateSchema } from '@/lib/schemas';
+
+function authorized(request: NextRequest) {
+  return isAdminRequest(request.headers.get('cookie'));
+}
+
+export async function POST(request: NextRequest) {
+  if (!authorized(request)) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+  const parsed = productCreateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: 'Invalid product details.' }, { status: 400 });
+  try {
+    const { data, error } = await getSupabaseServer().from('products').insert(parsed.data).select('*').single();
+    if (error) return NextResponse.json({ error: 'Could not create product. Check that its category exists.' }, { status: 400 });
+    return NextResponse.json({ product: data }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: 'Database configuration is unavailable.' }, { status: 503 });
+  }
+}
 
 export async function PATCH(request: NextRequest) {
-  if (!isAdminRequest(request.headers.get('cookie'))) {
-    return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+  if (!authorized(request)) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+  const parsed = productUpdateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: 'Invalid product details.' }, { status: 400 });
+  const { id, ...updates } = parsed.data;
+  if (!Object.keys(updates).length) return NextResponse.json({ error: 'No changes supplied.' }, { status: 400 });
+  if (updates.stock_quantity !== undefined && updates.stock_quantity !== null) {
+    updates.in_stock = updates.stock_quantity > 0;
   }
-
   try {
-    const body = await request.json();
-    const parsed = productUpdateSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid input.' }, { status: 400 });
-    }
-    const data = parsed.data;
+    const { data, error } = await getSupabaseServer().from('products')
+      .update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id).select('*').maybeSingle();
+    if (error) return NextResponse.json({ error: 'Could not update product.' }, { status: 400 });
+    if (!data) return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
+    return NextResponse.json({ product: data });
+  } catch {
+    return NextResponse.json({ error: 'Database configuration is unavailable.' }, { status: 503 });
+  }
+}
 
-    const updates: Record<string, unknown> = {};
-    if (data.in_stock !== undefined) updates.in_stock = data.in_stock;
-    if (data.name !== undefined) updates.name = data.name;
-    if (data.description !== undefined) updates.description = data.description;
-    if (data.variants !== undefined) updates.variants = data.variants;
-
-    const supabase = getSupabaseServer();
-    const { error } = await supabase
-      .from('products')
-      .update(updates)
-      .eq('id', data.id);
-
-    if (error) {
-      return NextResponse.json({ error: 'Could not update product.' }, { status: 500 });
-    }
-
+export async function DELETE(request: NextRequest) {
+  if (!authorized(request)) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+  const id = new URL(request.url).searchParams.get('id');
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Invalid product id.' }, { status: 400 });
+  try {
+    const { data, error } = await getSupabaseServer().from('products')
+      .update({ is_active: false, updated_at: new Date().toISOString() }).eq('id', id).select('id').maybeSingle();
+    if (error) return NextResponse.json({ error: 'Could not archive product.' }, { status: 400 });
+    if (!data) return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
     return NextResponse.json({ success: true });
   } catch {
-    return NextResponse.json({ error: 'Internal error.' }, { status: 500 });
+    return NextResponse.json({ error: 'Database configuration is unavailable.' }, { status: 503 });
   }
 }
