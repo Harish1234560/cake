@@ -18,7 +18,8 @@ export async function POST(request: NextRequest) {
     }
 
     const adminPassword = process.env.ADMIN_PASSWORD;
-    if (!adminPassword) {
+    const sessionSecret = process.env.ADMIN_SESSION_SECRET;
+    if (!adminPassword || !sessionSecret || sessionSecret.length < 32) {
       return NextResponse.json({ error: 'Admin not configured.' }, { status: 500 });
     }
 
