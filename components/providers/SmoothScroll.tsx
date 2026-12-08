@@ -14,10 +14,11 @@ import Lenis from 'lenis';
 import { gsap, ScrollTrigger, registerGsapPlugins } from '@/lib/gsap';
 
 type ScrollTarget = string | number | HTMLElement;
+type ScrollOptions = { offset?: number; immediate?: boolean };
 
 type SmoothScrollContextType = {
   lenis: RefObject<Lenis | null>;
-  scrollTo: (target: ScrollTarget, options?: { offset?: number }) => void;
+  scrollTo: (target: ScrollTarget, options?: ScrollOptions) => void;
   stop: () => void;
   start: () => void;
   getVelocity: () => number;
@@ -29,8 +30,17 @@ export function useSmoothScroll(): SmoothScrollContextType | null {
   return useContext(SmoothScrollContext);
 }
 
-const ANCHOR_OFFSET = -80; // keep in sync with the offset used by the "Shop now" buttons
+/** Header height (from the --header-height CSS variable) + 16px breathing room, as a negative offset. */
+function anchorOffset(): number {
+  const raw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height'));
+  return -((Number.isFinite(raw) ? raw : 64) + 16);
+}
 
+/*
+ * Frame loop: the GSAP ticker is the ONLY driver (autoRaf: false).
+ * Lenis advances first inside the ticker, ScrollTrigger updates on every Lenis scroll.
+ * Reduced motion: Lenis keeps running but scrolls instantly (respectReducedMotion is on by default).
+ */
 export function SmoothScrollProvider({ children }: { children: ReactNode }) {
   const lenisRef = useRef<Lenis | null>(null);
 
@@ -39,19 +49,18 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
     // Stops layout jumps when the mobile address bar collapses/expands
     ScrollTrigger.config({ ignoreMobileResize: true });
 
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    // Touch devices keep native scrolling (syncTouch: false)
     const lenis = new Lenis({
+      autoRaf: false,
       duration: 1.2,
       smoothWheel: true,
-      syncTouch: false,
+      syncTouch: false, // touch keeps native scrolling
+      stopInertiaOnNavigate: true, // internal link clicks stop the glide before the router scrolls
     });
     lenisRef.current = lenis;
 
     lenis.on('scroll', ScrollTrigger.update);
 
-    const tickerFn = (time: number) => lenis.raf(time * 1000);
+    const tickerFn = (time: number) => lenis.raf(time * 1000); // GSAP gives seconds, Lenis wants ms
     gsap.ticker.add(tickerFn);
     gsap.ticker.lagSmoothing(0);
 
@@ -65,7 +74,11 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
     observer.observe(html, { attributes: true, attributeFilter: ['style'] });
     syncLock();
 
-    // In-page links (#shop, #story ...) glide with the header offset instead of jumping
+    // Back / forward: keep the position the browser restores, don't let a running glide drag it away
+    const onPopState = () => (lenis as Lenis & { reset?: () => void }).reset?.();
+    window.addEventListener('popstate', onPopState);
+
+    // In-page links (#shop, #story ...) glide with the live header offset instead of jumping
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = (e.target as Element | null)?.closest?.('a[href^="#"]') as HTMLAnchorElement | null;
@@ -80,31 +93,39 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       }
       if (!el) return;
       e.preventDefault();
-      lenis.scrollTo(el, { offset: ANCHOR_OFFSET });
+      lenis.scrollTo(el, { offset: anchorOffset() });
       history.pushState(null, '', hash);
     };
     document.addEventListener('click', onClick);
 
+    // Re-measure pinned / scrubbed sections once fonts and images have settled
+    const refresh = () => ScrollTrigger.refresh();
+    document.fonts?.ready.then(refresh).catch(() => {});
+    if (document.readyState === 'complete') refresh();
+    else window.addEventListener('load', refresh, { once: true });
+
     return () => {
       document.removeEventListener('click', onClick);
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('load', refresh);
       observer.disconnect();
       gsap.ticker.remove(tickerFn);
+      gsap.ticker.lagSmoothing(500, 33); // GSAP default
       lenis.destroy();
       lenisRef.current = null;
     };
   }, []);
 
-  const scrollTo = useCallback((target: ScrollTarget, options?: { offset?: number }) => {
+  const scrollTo = useCallback((target: ScrollTarget, options?: ScrollOptions) => {
     const offset = options?.offset ?? 0;
     const lenis = lenisRef.current;
     if (lenis) {
-      lenis.scrollTo(target, { offset });
+      lenis.scrollTo(target, { offset, immediate: options?.immediate });
       return;
     }
-    // Native fallback (reduced motion): now respects the offset
-    const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? 'auto'
-      : 'smooth';
+    // Native fallback (before Lenis mounts)
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = reduce || options?.immediate ? 'auto' : 'smooth';
     if (typeof target === 'number') {
       window.scrollTo({ top: target + offset, behavior });
       return;

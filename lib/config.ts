@@ -70,6 +70,7 @@ export const SORT_OPTIONS = [
   { id: 'featured', label: 'Featured' },
   { id: 'price-asc', label: 'Price low to high' },
   { id: 'price-desc', label: 'Price high to low' },
+  { id: 'newest', label: 'Newest' },
 ] as const;
 
 export const GIFT_BOXES = [

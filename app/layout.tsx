@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import { Bodoni_Moda, EB_Garamond, Outfit } from 'next/font/google';
 import './globals.css';
+import 'lenis/dist/lenis.css';
 import { SHOP } from '@/lib/config';
 import { SmoothScrollProvider } from '@/components/providers/SmoothScroll';
+import { ScrollProgress } from '@/components/motion/ScrollProgress';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { StickyBagBar } from '@/components/layout/StickyBagBar';
@@ -91,6 +93,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <SmoothScrollProvider>
+          <ScrollProgress />
           <a
             href="#main"
             className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[600] focus:rounded-full focus:bg-[var(--fg)] focus:px-5 focus:py-3 focus:text-sm focus:text-[var(--bg)]"

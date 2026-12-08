@@ -1,17 +1,13 @@
-'use client';
-
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 let registered = false;
 
-export function registerGsapPlugins(): void {
-  if (registered) return;
-  if (typeof window !== 'undefined') {
-    gsap.registerPlugin(ScrollTrigger);
-    ScrollTrigger.config({ ignoreMobileResize: true });
-    registered = true;
-  }
+/** Safe to call many times; registers plugins once, client only. */
+export function registerGsapPlugins() {
+  if (registered || typeof window === 'undefined') return;
+  gsap.registerPlugin(ScrollTrigger);
+  registered = true;
 }
 
 export { gsap, ScrollTrigger };

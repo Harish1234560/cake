@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 let client: SupabaseClient | null = null;
+let publicClient: SupabaseClient | null = null;
 
 export function getSupabaseServer(): SupabaseClient {
   if (client) return client;
@@ -19,6 +20,25 @@ export function getSupabaseServer(): SupabaseClient {
     auth: { persistSession: false },
   });
   return client;
+}
+
+export function getSupabasePublicServer(): SupabaseClient {
+  if (publicClient) return publicClient;
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) {
+    throw new Error('Supabase public catalog configuration is missing required environment variables.');
+  }
+  try {
+    const parsed = new URL(url);
+    if (!['https:', 'http:'].includes(parsed.protocol) || !parsed.hostname) throw new Error();
+  } catch {
+    throw new Error('Supabase public catalog configuration is invalid.');
+  }
+  publicClient = createClient(url, key, {
+    auth: { persistSession: false },
+  });
+  return publicClient;
 }
 
 export type Product = {

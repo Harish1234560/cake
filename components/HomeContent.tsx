@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { Shop } from '@/components/sections/Shop';
+import { Shop } from '@/components/Shop/Shop';
 import { GiftBoxes } from '@/components/sections/GiftBoxes';
 import { Story } from '@/components/sections/Story';
 import { WhyUs } from '@/components/sections/WhyUs';
@@ -22,12 +22,20 @@ const ScrollHero = dynamic(
   }
 );
 
-export function HomeContent({ products, categories }: { products: Product[]; categories: Category[] }) {
+export function HomeContent({
+  products,
+  categories,
+  catalogStatus,
+}: {
+  products: Product[];
+  categories: Category[];
+  catalogStatus: 'ready' | 'empty' | 'unavailable';
+}) {
   return (
     <>
       <ScrollHero products={products} />
       <Marquee />
-      <Shop products={products} categories={categories} />
+      <Shop products={products} categories={categories} catalogStatus={catalogStatus} />
       <GiftBoxes />
       <Story />
       <WhyUs />
